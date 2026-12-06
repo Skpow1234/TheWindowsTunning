@@ -43,6 +43,8 @@ wintune rollback    # list / apply rollback records
 wintune fleet       # pack multi-host JSON reports into a local ZIP
 wintune version     # version info
 wintune help        # usage
+wintune help scan   # flags, exit codes, whether it mutates
+wintune apply --help
 ```
 
 ---
@@ -50,7 +52,7 @@ wintune help        # usage
 ## Global Options
 
 ```bash
---help
+--help             # general help, or per-command help after a command name
 --version
 --verbose          # show INFO/verbose logs
 --debug            # show DEBUG logs

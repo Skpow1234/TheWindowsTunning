@@ -324,6 +324,13 @@ Write-Host ""
 
 # --- Meta ---
 Test-ExpectOk "help" @("help") -StdoutContains @("Commands:", "scan", "doctor", "tray")
+Test-ExpectOk "help scan" @("help", "scan") `
+    -StdoutContains @("Mutates system: no", "Flags:", "Exit codes:", "--samples")
+Test-ExpectOk "help apply" @("help", "apply") `
+    -StdoutContains @("Mutates system: yes", "--yes", "cancelled")
+Test-ExpectOk "scan --help" @("scan", "--help") `
+    -StdoutContains @("Mutates system: no", "wintune scan")
+Test-ExpectExit "help unknown" @("help", "not-a-real-command") -ExitCodes @(2)
 Test-ExpectOk "version" @("version") -StdoutRegex @("WinTune\s+\d+\.\d+\.\d+", "Arch:")
 Test-ExpectOk "--help" @("--help") -StdoutContains @("Usage:")
 Test-ExpectOk "--version" @("--version") -StdoutContains @("WinTune")

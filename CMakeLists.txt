@@ -125,6 +125,7 @@ add_executable(wintune
     src/cli/cli.c
     src/cli/cli_parse.c
     src/cli/cli_exit.c
+    src/cli/cli_help.c
     src/cli/cli_launcher.c
     src/cli/exit_codes.c
     src/cli/commands_scan.c
@@ -275,6 +276,11 @@ wt_add_unit_test(test_cli_parser
     src/system/power.c
 )
 target_link_libraries(test_cli_parser PRIVATE powrprof)
+
+wt_add_unit_test(test_cli_help
+    tests/test_cli_help.c
+    src/cli/cli_help.c
+)
 
 wt_add_unit_test(test_json
     tests/test_json.c
@@ -466,6 +472,7 @@ add_custom_target(wintune_tests_all
         wintune_unit_tests
         test_units
         test_cli_parser
+        test_cli_help
         test_json
         test_recommendations
         test_confidence

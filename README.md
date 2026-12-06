@@ -7,7 +7,7 @@
 [![Build: CMake](https://img.shields.io/badge/Build-CMake-064F8C?logo=cmake&logoColor=white)](#build)
 [![Compiler: MSVC](https://img.shields.io/badge/Compiler-MSVC-5C2D91?logo=visualstudio&logoColor=white)](#build)
 [![Version: 0.3.0](https://img.shields.io/badge/Version-0.3.0-blue.svg)](docs/roadmap.md)
-[![Status: Done](https://img.shields.io/badge/Status-Phases%200%E2%80%9380%20Done-brightgreen.svg)](#project-status)
+[![Status: Done](https://img.shields.io/badge/Status-Phases%200%E2%80%9381%20Done-brightgreen.svg)](#project-status)
 
 **Native Windows performance diagnostics. Measure bottlenecks. Explain impact. Apply safe fixes.**
 
@@ -471,7 +471,8 @@ end-user release polish.
 | 78 | Suppress duplicate startup findings (Run/folder/task) | Done |
 | 79 | Publisher and signature on startup/task findings | Done |
 | 80 | Explain low confidence (sample / boot / access) | Done |
-| 81–157 | Next milestones: explain, apply, history, TUI, CLI, service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
+| 81 | Per-command help (flags / exits / mutate) | Done |
+| 82–157 | Next milestones: explain, apply, history, TUI, CLI, service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
 
 Commands that are recognized but not yet implemented print a clear notice and
 exit non-zero.

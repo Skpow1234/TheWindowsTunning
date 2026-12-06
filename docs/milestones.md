@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–80 are done. See [`roadmap.md`](roadmap.md). Phases 81–157 are
+Phases 0–81 are done. See [`roadmap.md`](roadmap.md). Phases 82–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -333,9 +333,13 @@ without measured delay note the same boot causes in their confidence basis.
 
 ### Phase 81 — Command help
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune help <command>` with flags, exit codes, and whether it mutates.
+`wintune help <command>` and `wintune <command> --help` print summary, mutate
+status (`no` / `yes` / `subcommands`), usage, flags, command-specific exits, and
+the common exit-code table. Unknown topics exit 2. Plain `wintune help` stays
+the command list.
 
 ### Phase 82 — Help sections
 

@@ -1,6 +1,7 @@
 #include "cli/cli.h"
 
 #include "cli/cli_exit.h"
+#include "cli/cli_help.h"
 #include "cli/exit_codes.h"
 #include "cli/cli_launcher.h"
 #include "cli/commands_scan.h"
@@ -74,10 +75,10 @@ static void wt_print_usage(void)
         "  rollback    List or apply rollback records\n"
         "  fleet       Pack multi-host JSON reports into a local ZIP\n"
         "  version     Show version information\n"
-        "  help        Show this help\n"
+        "  help        Show this help (help <command> for flags/exits/mutate)\n"
         "\n"
         "Global options:\n"
-        "  --help            Show help\n"
+        "  --help            Show help (or command help after a command name)\n"
         "  --version         Show version\n"
         "  --verbose         Verbose (INFO) logging\n"
         "  --debug           Debug logging\n"
@@ -263,8 +264,20 @@ int wt_cli_run(int argc, wchar_t **argv)
         (void)wt_console_enable_vt();
     }
 
-    /* Global flags take precedence over a command name. */
-    if (opts.help || (command && wcscmp(command, L"help") == 0)) {
+    /* Phase 81: wintune help <command> and wintune <command> --help. */
+    if (command != NULL && wcscmp(command, L"help") == 0) {
+        if (opts.arg1 != NULL) {
+            int hr = wt_cli_help_print_command(stdout, opts.arg1);
+            return (hr == 0) ? WT_EXIT_OK : WT_EXIT_USAGE;
+        }
+        wt_print_usage();
+        return WT_EXIT_OK;
+    }
+    if (opts.help) {
+        if (command != NULL) {
+            int hr = wt_cli_help_print_command(stdout, command);
+            return (hr == 0) ? WT_EXIT_OK : WT_EXIT_USAGE;
+        }
         wt_print_usage();
         return WT_EXIT_OK;
     }
