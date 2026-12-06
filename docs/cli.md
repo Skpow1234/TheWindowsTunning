@@ -558,10 +558,12 @@ safety.
 wintune recommend
 ```
 
-Each recommendation includes: id, title, severity, confidence, reason (with
-the measured number that triggered it), expected
-impact, risk level, requires-admin, rollback-available, and the command to
-apply (if any). Recommendations are deterministic and explainable.
+Each recommendation includes: id, title, severity, confidence percent,
+confidence basis (why that percent), reason (with the measured number that
+triggered it), expected impact, risk level, requires-admin,
+rollback-available, and the command to apply (if any). Text mode prints
+`Confidence basis:` under each finding; JSON emits `confidence_basis`.
+Recommendations are deterministic and explainable.
 
 ---
 
@@ -671,8 +673,10 @@ wintune doctor --plan --json
 
 `--plan` focuses output on the sequenced checklist (still runs a scan to build
 recommendations). Default `doctor` text mode appends the same guided plan after
-the scan summary. Each APPLY step still requires its own confirmation (or
-`--dry-run` preview) — there is no apply-all / fix-everything path.
+the scan summary. Plan steps include the same confidence percent and basis as
+the underlying recommendation. Each APPLY step still requires its own
+confirmation (or `--dry-run` preview) — there is no apply-all / fix-everything
+path.
 
 ---
 

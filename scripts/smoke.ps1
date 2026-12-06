@@ -410,7 +410,7 @@ Test-JsonOk "doctor --json" @("doctor", "--json", "--samples", "1", "--interval"
 
 Test-ExpectOk "recommend" @("recommend", "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout
 Test-JsonOk "recommend --json" @("recommend", "--json", "--samples", "1", "--interval", "200") `
-    -MustContain @("recommendations") -TimeoutSec $scanTimeout
+    -MustContain @("recommendations", "confidence_basis") -TimeoutSec $scanTimeout
 
 $reportPath = Join-Path $OutDir "report.txt"
 Test-ExpectOk "report --format text" @("report", "--format", "text", "--output", $reportPath, "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout

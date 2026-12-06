@@ -21,6 +21,7 @@ typedef struct WT_DoctorPlanStep {
     int requires_admin;
     int rollback_available;
     int confidence_percent;
+    char confidence_basis[96]; /* Phase 75: same basis as the recommendation */
     int applyable; /* 1 = safe apply path exists; still needs confirm */
 } WT_DoctorPlanStep;
 

@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–74 are done. See [`roadmap.md`](roadmap.md). Phases 75–157 are
+Phases 0–75 are done. See [`roadmap.md`](roadmap.md). Phases 76–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -270,9 +270,13 @@ apply change.
 
 ### Phase 75 — Confidence in text
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Print the confidence basis on the text report, not only inside JSON.
+`recommend`, `scan`/`report` recommendation sections, and `doctor --plan` text
+and JSON all surface `confidence_basis` when set. Every recommendation path
+fills a non-empty basis (measured metric helper or explicit string). Doctor plan
+steps copy the same basis from the underlying recommendation.
 
 ### Phase 76 — Doctor groups
 

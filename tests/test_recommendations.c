@@ -96,6 +96,18 @@ int main(void)
     expect_true(list_has_id(&list, "WT-MEMORY-001"), "memory pressure id");
     expect_true(reason_has_digit(&list, "WT-MEMORY-001"),
                 "memory reason has measured number");
+    {
+        size_t i;
+        int basis_ok = 0;
+        for (i = 0; i < list.count; ++i) {
+            if (strcmp(list.items[i].id, "WT-MEMORY-001") == 0 &&
+                list.items[i].confidence_basis[0] != '\0') {
+                basis_ok = 1;
+                break;
+            }
+        }
+        expect_true(basis_ok, "memory confidence basis set");
+    }
 
     /* High disk active => WT-DISK-001 (extreme single sample still allowed). */
     wt_scan_report_init(&report);

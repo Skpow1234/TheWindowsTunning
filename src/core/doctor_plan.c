@@ -184,6 +184,8 @@ WT_Result wt_doctor_plan_build(const WT_RecommendationList *recs,
         s->requires_admin = r->requires_admin;
         s->rollback_available = r->rollback_available;
         s->confidence_percent = r->confidence_percent;
+        StringCchCopyA(s->confidence_basis, sizeof(s->confidence_basis),
+                       r->confidence_basis);
         s->applyable = wt_doctor_step_is_applyable(r);
         wt_doctor_fill_note(s);
         if (s->applyable) {
@@ -238,6 +240,9 @@ void wt_doctor_plan_print_text(FILE *out, const WT_DoctorPlan *plan)
         fprintf(out, "   Severity: %s  Risk: %s  Confidence: %d%%\n",
                 wt_doctor_severity_name(s->severity),
                 wt_doctor_risk_name(s->risk), s->confidence_percent);
+        if (s->confidence_basis[0] != '\0') {
+            fprintf(out, "   Confidence basis: %s\n", s->confidence_basis);
+        }
         if (s->depends_on[0] != '\0') {
             fprintf(out, "   After: %s\n", s->depends_on);
         }
@@ -314,6 +319,15 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan)
                 s->rollback_available ? "true" : "false");
         fprintf(out, "        \"confidence_percent\": %d,\n",
                 s->confidence_percent);
+        fputs("        \"confidence_basis\": ", out);
+        if (s->confidence_basis[0] != '\0') {
+            fputc('"', out);
+            wt_json_esc(out, s->confidence_basis);
+            fputc('"', out);
+        } else {
+            fputs("null", out);
+        }
+        fputs(",\n", out);
         fprintf(out, "        \"applyable\": %s,\n",
                 s->applyable ? "true" : "false");
         fprintf(out, "        \"confirm_required\": %s,\n",

@@ -566,6 +566,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
             r->severity = WT_SEVERITY_MEDIUM;
             r->risk = WT_RISK_NONE;
             r->confidence_percent = (rep->scan_sample_count > 1) ? 80 : 70;
+            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_basis,
+                                sizeof(r->confidence_basis));
         }
     } else if (rep->disk_throughput_ok && thru >= WT_DISK_THRU_HIGH_BPS) {
         WT_Recommendation *r = wt_rec_add(out);
@@ -599,6 +601,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
             r->severity = WT_SEVERITY_INFO;
             r->risk = WT_RISK_NONE;
             r->confidence_percent = (rep->scan_sample_count > 1) ? 80 : 70;
+            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_basis,
+                                sizeof(r->confidence_basis));
         }
     }
 
@@ -630,6 +634,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
                                   ? WT_SEVERITY_HIGH : WT_SEVERITY_MEDIUM;
                 r->risk = WT_RISK_NONE;
                 r->confidence_percent = 95;
+                wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                           "GetDiskFreeSpaceExW free/total");
             }
         }
     }
@@ -1254,6 +1260,8 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
                                                  : WT_SEVERITY_LOW;
         r->risk = WT_RISK_LOW;
         r->confidence_percent = 75;
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "Diagnostic-Performance boot component duration");
         break; /* one startup recommendation per scan to avoid noise */
     }
 }
@@ -1316,6 +1324,8 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         r->requires_admin = 0;
         r->rollback_available = 0;
         r->confidence_percent = 95;
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "Windows Update / CBS reboot-required flags");
     }
 
     if (u->search_available && u->pending_mandatory_count > 0) {
@@ -1337,6 +1347,8 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         r->requires_admin = 0;
         r->rollback_available = 0;
         r->confidence_percent = 90;
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "IUpdateSearcher pending mandatory count");
     } else if (u->search_available && u->pending_count >= 5) {
         WT_Recommendation *r = wt_rec_add(out);
         if (r == NULL) {
@@ -1353,6 +1365,8 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         r->severity = WT_SEVERITY_LOW;
         r->risk = WT_RISK_NONE;
         r->confidence_percent = 85;
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "IUpdateSearcher pending update count");
     }
 
     if (u->wu_service_running == 0) {
@@ -1373,6 +1387,8 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         r->severity = WT_SEVERITY_LOW;
         r->risk = WT_RISK_NONE;
         r->confidence_percent = 90;
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "Service Control Manager wuauserv state");
     }
 }
 
@@ -1410,6 +1426,8 @@ static void wt_check_blockers(const WT_ScanReport *rep, WT_RecommendationList *o
     r->requires_admin = 0;
     r->rollback_available = 0;
     r->confidence_percent = 85;
+    wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+               "Restart Manager shutdown blocks / locked files");
 }
 
 static int wt_startup_is_systemish(const WT_StartupEntry *e)
@@ -1505,6 +1523,13 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         r->requires_admin = (wcsstr(e->id, L"HKLM") != NULL) ? 1 : 0;
         r->rollback_available = 1;
         r->confidence_percent = e->impact_confidence;
+        if (e->measured_available) {
+            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                       "impact score + measured login delay");
+        } else {
+            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                       "impact score (publisher/heuristic/runtime)");
+        }
         break;
     }
 }
@@ -1579,6 +1604,13 @@ static void wt_check_task_actions(const WT_ScanReport *report,
         r->requires_admin = 0;
         r->rollback_available = 1;
         r->confidence_percent = t->impact_confidence;
+        if (t->measured_available) {
+            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                       "impact score + measured login delay");
+        } else {
+            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                       "impact score (publisher/heuristic/runtime)");
+        }
         break;
     }
 }

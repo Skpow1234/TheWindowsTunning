@@ -3,6 +3,7 @@
 
 #include <stdio.h>
 #include <string.h>
+#include <windows.h>
 
 static int g_failed = 0;
 
@@ -32,6 +33,8 @@ static void fill_rec(WT_Recommendation *r, const char *id, const char *title,
     r->severity = sev;
     r->risk = WT_RISK_LOW;
     r->confidence_percent = 80;
+    strncpy_s(r->confidence_basis, sizeof(r->confidence_basis),
+              "unit-test basis", _TRUNCATE);
     r->rollback_available = apply_style;
     (void)apply_style;
 }
@@ -83,6 +86,43 @@ int main(void)
     expect_true(plan.steps[4].depends_on[0] != '\0' &&
                     strcmp(plan.steps[4].depends_on, "WT-STARTUP-002") == 0,
                 "task after startup");
+
+    expect_true(strcmp(plan.steps[0].confidence_basis, "unit-test basis") == 0,
+                "doctor step copies confidence basis");
+
+    {
+        char path[MAX_PATH];
+        char buf[4096];
+        FILE *f;
+        size_t n;
+        DWORD tmp_len = GetTempPathA((DWORD)sizeof(path), path);
+        expect_true(tmp_len > 0 && tmp_len < sizeof(path), "temp path");
+        if (tmp_len > 0 && tmp_len < sizeof(path)) {
+            strncat_s(path, sizeof(path), "wintune-doctor-plan-test.txt",
+                      _TRUNCATE);
+            if (fopen_s(&f, path, "wb") != 0) {
+                f = NULL;
+            }
+            expect_true(f != NULL, "open doctor plan text");
+            if (f != NULL) {
+                wt_doctor_plan_print_text(f, &plan);
+                fclose(f);
+                if (fopen_s(&f, path, "rb") != 0) {
+                    f = NULL;
+                }
+                expect_true(f != NULL, "reopen doctor plan text");
+                if (f != NULL) {
+                    n = fread(buf, 1, sizeof(buf) - 1, f);
+                    buf[n] = '\0';
+                    fclose(f);
+                    expect_true(strstr(buf, "Confidence basis: unit-test basis") !=
+                                    NULL,
+                                "doctor plan text prints confidence basis");
+                }
+            }
+            DeleteFileA(path);
+        }
+    }
 
     expect_true(wt_doctor_plan_build(NULL, &plan) == WT_ERR_INVALID_ARGUMENT,
                 "null recs");
