@@ -23,13 +23,66 @@ Set-Location $Root
 $BuildPath = Join-Path $Root $BuildDir
 $CacheFile = Join-Path $BuildPath "CMakeCache.txt"
 
+function Get-NormalizedPath([string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return ""
+    }
+    try {
+        return [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/').ToLowerInvariant()
+    } catch {
+        return $Path.Trim().TrimEnd('\', '/').ToLowerInvariant() -replace '/', '\'
+    }
+}
+
+function Test-CMakeCachePathMatch {
+    param(
+        [string]$CachePath,
+        [string]$ExpectedSource,
+        [string]$ExpectedBuild
+    )
+
+    if (-not (Test-Path -LiteralPath $CachePath)) {
+        return $false
+    }
+
+    $homeDir = $null
+    $cacheDir = $null
+    foreach ($line in Get-Content -LiteralPath $CachePath) {
+        if ($line -match '^CMAKE_HOME_DIRECTORY:INTERNAL=(.+)$') {
+            $homeDir = $Matches[1].Trim()
+        } elseif ($line -match '^CMAKE_CACHEFILE_DIR:INTERNAL=(.+)$') {
+            $cacheDir = $Matches[1].Trim()
+        }
+    }
+
+    $wantSource = Get-NormalizedPath $ExpectedSource
+    $wantBuild = Get-NormalizedPath $ExpectedBuild
+    if (-not [string]::IsNullOrWhiteSpace($homeDir)) {
+        if ((Get-NormalizedPath $homeDir) -ne $wantSource) {
+            Write-Host "CMake cache source path mismatch: '$homeDir' vs '$ExpectedSource'"
+            return $false
+        }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($cacheDir)) {
+        if ((Get-NormalizedPath $cacheDir) -ne $wantBuild) {
+            Write-Host "CMake cache build path mismatch: '$cacheDir' vs '$ExpectedBuild'"
+            return $false
+        }
+    }
+    return $true
+}
+
 if ($Clean -and (Test-Path $BuildPath)) {
     Remove-Item -LiteralPath $BuildPath -Recurse -Force
 }
 
 if (-not $Clean -and (Test-Path $CacheFile)) {
-    Write-Host "CMake cache exists: $CacheFile (skipping configure)"
-    exit 0
+    if (Test-CMakeCachePathMatch -CachePath $CacheFile -ExpectedSource $Root.Path -ExpectedBuild $BuildPath) {
+        Write-Host "CMake cache exists: $CacheFile (skipping configure)"
+        exit 0
+    }
+    Write-Host "Stale CMake cache (path changed, e.g. C: vs D: on CI). Reconfiguring."
+    Remove-Item -LiteralPath $BuildPath -Recurse -Force
 }
 
 New-Item -ItemType Directory -Path $BuildPath -Force | Out-Null

@@ -36,14 +36,24 @@ jobs:
         with:
           persist-credentials: false
 
+      # CMakeCache embeds absolute paths. windows-latest can use C: or D:; keep
+      # the cache key scoped to the workspace drive so a hit is rebuildable.
+      - name: Workspace drive
+        id: ws
+        shell: pwsh
+        run: |
+          $drive = (Get-Item -LiteralPath .).PSDrive.Name
+          Write-Host "workspace_drive=$drive"
+          "drive=$drive" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Cache CMake build (x64)
         id: cache-build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build
-          key: wintune-x64-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'resources/**', 'tests/**', 'scripts/cmake-configure.ps1') }}
+          key: wintune-x64-${{ runner.os }}-${{ steps.ws.outputs.drive }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'resources/**', 'tests/**', 'scripts/cmake-configure.ps1') }}
           restore-keys: |
-            wintune-x64-${{ runner.os }}-
+            wintune-x64-${{ runner.os }}-${{ steps.ws.outputs.drive }}-
 
       - name: Configure (warnings as errors)
         shell: pwsh
@@ -100,14 +110,22 @@ jobs:
         with:
           cmakeVersion: "4.3.3"
 
+      - name: Workspace drive
+        id: ws
+        shell: pwsh
+        run: |
+          $drive = (Get-Item -LiteralPath .).PSDrive.Name
+          Write-Host "workspace_drive=$drive"
+          "drive=$drive" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - name: Cache CMake build (ARM64)
         id: cache-build-arm
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: build-arm64
-          key: wintune-arm64-${{ runner.os }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'resources/**', 'tests/**', 'scripts/cmake-configure.ps1') }}
+          key: wintune-arm64-${{ runner.os }}-${{ steps.ws.outputs.drive }}-${{ hashFiles('CMakeLists.txt', 'src/**', 'resources/**', 'tests/**', 'scripts/cmake-configure.ps1') }}
           restore-keys: |
-            wintune-arm64-${{ runner.os }}-
+            wintune-arm64-${{ runner.os }}-${{ steps.ws.outputs.drive }}-
 
       - name: Environment diagnostics
         shell: pwsh
