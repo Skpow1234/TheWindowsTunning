@@ -563,7 +563,9 @@ confidence basis (why that percent), reason (with the measured number that
 triggered it), expected impact, risk level, requires-admin,
 rollback-available, and the command to apply (if any). Text mode prints
 `Confidence basis:` under each finding; JSON emits `confidence_basis`.
-Recommendations are deterministic and explainable.
+The same startup binary registered in Run, a Startup folder, and a logon
+task yields one `WT-STARTUP-002` (and no duplicate `WT-TASK-001` for that
+image). Recommendations are deterministic and explainable.
 
 ---
 

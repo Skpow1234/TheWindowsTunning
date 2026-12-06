@@ -265,8 +265,29 @@ WT_Result wt_identity_extract_path(const wchar_t *command_or_path,
             buf[n++] = *p++;
         }
     } else {
-        while (*p != L'\0' && *p != L' ' && *p != L'\t' && n + 1 < MAX_PATH) {
-            buf[n++] = *p++;
+        /* Unquoted: prefer through a known image extension so paths with
+         * spaces (Program Files\App\app.exe) still resolve. Fall back to the
+         * first token when no extension is present. */
+        const wchar_t *start = p;
+        const wchar_t *end = NULL;
+        const wchar_t *q;
+        for (q = p; *q != L'\0'; ++q) {
+            if ((_wcsnicmp(q, L".exe", 4) == 0 || _wcsnicmp(q, L".com", 4) == 0 ||
+                 _wcsnicmp(q, L".bat", 4) == 0 || _wcsnicmp(q, L".cmd", 4) == 0 ||
+                 _wcsnicmp(q, L".msc", 4) == 0) &&
+                (q[4] == L'\0' || q[4] == L' ' || q[4] == L'\t' ||
+                 q[4] == L'"' || q[4] == L'/')) {
+                end = q + 4;
+            }
+        }
+        if (end != NULL) {
+            while (start < end && n + 1 < MAX_PATH) {
+                buf[n++] = *start++;
+            }
+        } else {
+            while (*p != L'\0' && *p != L' ' && *p != L'\t' && n + 1 < MAX_PATH) {
+                buf[n++] = *p++;
+            }
         }
     }
     buf[n] = L'\0';
@@ -437,6 +458,49 @@ WT_Result wt_identity_from_path(const wchar_t *path, WT_FileIdentity *out)
 
     wt_cache_store(path, out);
     return WT_OK;
+}
+
+int wt_identity_image_key(const wchar_t *command_or_path, wchar_t *out,
+                          size_t out_count)
+{
+    wchar_t path[MAX_PATH];
+    size_t i;
+    size_t len;
+
+    if (out == NULL || out_count == 0) {
+        return 0;
+    }
+    out[0] = L'\0';
+    if (wt_identity_extract_path(command_or_path, path, MAX_PATH) != WT_OK ||
+        path[0] == L'\0') {
+        return 0;
+    }
+    for (i = 0; path[i] != L'\0'; ++i) {
+        if (path[i] == L'/') {
+            path[i] = L'\\';
+        }
+    }
+    len = wcslen(path);
+    if (len > 0) {
+        CharLowerBuffW(path, (DWORD)len);
+    }
+    if (FAILED(StringCchCopyW(out, out_count, path))) {
+        out[0] = L'\0';
+        return 0;
+    }
+    return 1;
+}
+
+int wt_identity_same_image(const wchar_t *command_a, const wchar_t *command_b)
+{
+    wchar_t key_a[MAX_PATH];
+    wchar_t key_b[MAX_PATH];
+
+    if (!wt_identity_image_key(command_a, key_a, MAX_PATH) ||
+        !wt_identity_image_key(command_b, key_b, MAX_PATH)) {
+        return 0;
+    }
+    return wcscmp(key_a, key_b) == 0;
 }
 
 WT_Result wt_identity_from_command(const wchar_t *command, WT_FileIdentity *out)

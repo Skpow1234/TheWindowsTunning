@@ -63,6 +63,14 @@ WT_Result wt_identity_extract_path(const wchar_t *command_or_path,
                                    wchar_t *out,
                                    size_t out_count);
 
+/* Phase 78: normalized image path key for duplicate suppression (lowercase).
+ * Returns 1 on success. */
+int wt_identity_image_key(const wchar_t *command_or_path, wchar_t *out,
+                          size_t out_count);
+
+/* Phase 78: 1 when both commands resolve to the same image path. */
+int wt_identity_same_image(const wchar_t *command_a, const wchar_t *command_b);
+
 /* Fills identity for an on-disk file. Soft-fails: missing file / access denied
  * leave available=0 and signature UNAVAILABLE rather than aborting callers. */
 WT_Result wt_identity_from_path(const wchar_t *path, WT_FileIdentity *out);

@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–77 are done. See [`roadmap.md`](roadmap.md). Phases 78–157 are
+Phases 0–78 are done. See [`roadmap.md`](roadmap.md). Phases 79–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -302,9 +302,14 @@ the command (or `none`); `doctor --plan --json` exposes `next_command`,
 
 ### Phase 78 — Duplicate startup
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Suppress duplicate startup findings when the same binary is Run, folder, and task.
+`WT-STARTUP-002` collapses Run/RunOnce/Startup-folder entries that resolve to
+the same image path (case-insensitive) into one finding, preferring Run over
+folder on ties, and notes extra locations in the reason. `WT-TASK-001` skips a
+logon task whose image matches that startup finding. Helpers:
+`wt_identity_image_key` / `wt_identity_same_image`.
 
 ### Phase 79 — Publisher on findings
 

@@ -1452,11 +1452,69 @@ static int wt_startup_is_systemish(const WT_StartupEntry *e)
     return 0;
 }
 
+static int wt_startup_entry_qualifies(const WT_StartupEntry *e)
+{
+    if (e == NULL || !e->enabled) {
+        return 0;
+    }
+    if (e->impact_score < WT_IMPACT_RECOMMEND_SCORE_MIN ||
+        e->impact_confidence < WT_IMPACT_RECOMMEND_CONF_MIN) {
+        return 0;
+    }
+    if (wt_startup_is_systemish(e)) {
+        return 0;
+    }
+    return 1;
+}
+
+/* Prefer Run keys over Startup folders when scores tie (Phase 78). */
+static int wt_startup_source_rank(WT_StartupSource source)
+{
+    switch (source) {
+    case WT_STARTUP_SRC_HKCU_RUN:
+    case WT_STARTUP_SRC_HKLM_RUN:
+        return 0;
+    case WT_STARTUP_SRC_HKCU_RUNONCE:
+    case WT_STARTUP_SRC_HKLM_RUNONCE:
+        return 1;
+    case WT_STARTUP_SRC_USER_FOLDER:
+    case WT_STARTUP_SRC_COMMON_FOLDER:
+        return 2;
+    default:
+        return 3;
+    }
+}
+
+static int wt_startup_better_pick(const WT_StartupEntry *cand,
+                                  const WT_StartupEntry *best)
+{
+    if (best == NULL) {
+        return 1;
+    }
+    if (cand->impact_score != best->impact_score) {
+        return cand->impact_score > best->impact_score;
+    }
+    if (cand->impact_confidence != best->impact_confidence) {
+        return cand->impact_confidence > best->impact_confidence;
+    }
+    return wt_startup_source_rank(cand->source) <
+           wt_startup_source_rank(best->source);
+}
+
+/* Phase 78: one finding per binary across Run / folder / task. */
 static void wt_check_startup_actions(const WT_ScanReport *report,
-                                     WT_RecommendationList *out)
+                                     WT_RecommendationList *out,
+                                     wchar_t *suppress_image, size_t suppress_cap)
 {
     WT_StartupEntry entries[WT_MAX_STARTUP_ENTRIES];
     size_t count = 0;
+    size_t best = (size_t)-1;
+    size_t i;
+    unsigned int extra_locations = 0;
+
+    if (suppress_image != NULL && suppress_cap > 0) {
+        suppress_image[0] = L'\0';
+    }
     if (wt_collect_startup_entries(entries, ARRAYSIZE(entries), &count) != WT_OK) {
         return;
     }
@@ -1464,7 +1522,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         wt_startup_apply_measured(entries, count, &report->boot);
     }
 
-    for (size_t i = 0; i < count; ++i) {
+    for (i = 0; i < count; ++i) {
         WT_StartupEntry *e = &entries[i];
         WT_ImpactInput in;
         WT_ImpactScore score;
@@ -1477,35 +1535,84 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         wt_impact_apply_to_startup(e, &score);
     }
 
-    for (size_t i = 0; i < count; ++i) {
+    for (i = 0; i < count; ++i) {
         const WT_StartupEntry *e = &entries[i];
-        if (!e->enabled) {
+        if (!wt_startup_entry_qualifies(e)) {
             continue;
         }
-        if (e->impact_score < WT_IMPACT_RECOMMEND_SCORE_MIN ||
-            e->impact_confidence < WT_IMPACT_RECOMMEND_CONF_MIN) {
-            continue;
+        if (best != (size_t)-1) {
+            const WT_StartupEntry *b = &entries[best];
+            if (wt_identity_same_image(e->command, b->command)) {
+                /* Same binary in Run and folder: keep one pick. */
+                if (wt_startup_better_pick(e, b)) {
+                    best = i;
+                }
+                continue;
+            }
         }
-        if (wt_startup_is_systemish(e)) {
-            continue;
+        if (best == (size_t)-1 ||
+            wt_startup_better_pick(e, &entries[best])) {
+            best = i;
+        }
+    }
+
+    if (best == (size_t)-1) {
+        return;
+    }
+
+    {
+        const WT_StartupEntry *e = &entries[best];
+        WT_Recommendation *r;
+
+        for (i = 0; i < count; ++i) {
+            if (i == best || !entries[i].enabled) {
+                continue;
+            }
+            if (wt_identity_same_image(entries[i].command, e->command)) {
+                extra_locations++;
+            }
         }
 
-        WT_Recommendation *r = wt_rec_add(out);
+        r = wt_rec_add(out);
         if (r == NULL) {
-            break;
+            return;
         }
         wt_str_set(r->id, sizeof(r->id), "WT-STARTUP-002");
         wt_str_set(r->title, sizeof(r->title),
                    "Review disabling a high-impact startup entry");
         if (e->measured_available) {
+            if (extra_locations > 0) {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Startup entry '%ls' (%s, %s) scored %d/100 impact "
+                         "(confidence %d%%) with about %lu ms measured login "
+                         "delay. Same binary also appears in %u other Run/"
+                         "Startup location(s); only one finding is reported. "
+                         "Disabling it can reduce login time; re-enable via "
+                         "Task Manager or WinTune rollback.",
+                         e->name, wt_startup_source_name(e->source),
+                         wt_publisher_origin_name(e->identity.origin),
+                         e->impact_score, e->impact_confidence, e->measured_ms,
+                         extra_locations);
+            } else {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Startup entry '%ls' (%s) scored %d/100 impact "
+                         "(confidence %d%%) with about %lu ms measured login "
+                         "delay. Disabling it can reduce login time; re-enable "
+                         "via Task Manager or WinTune rollback.",
+                         e->name,
+                         wt_publisher_origin_name(e->identity.origin),
+                         e->impact_score, e->impact_confidence, e->measured_ms);
+            }
+        } else if (extra_locations > 0) {
             snprintf(r->reason, sizeof(r->reason),
-                     "Startup entry '%ls' (%s) scored %d/100 impact "
-                     "(confidence %d%%) with about %lu ms measured login delay. "
-                     "Disabling it can reduce login time; re-enable via Task "
-                     "Manager or WinTune rollback.",
-                     e->name,
+                     "Startup entry '%ls' (%s, %s) scored %d/100 impact "
+                     "(confidence %d%%). Same binary also appears in %u other "
+                     "Run/Startup location(s); only one finding is reported. "
+                     "Disabling it can reduce login overhead; re-enable via "
+                     "Task Manager or WinTune rollback.",
+                     e->name, wt_startup_source_name(e->source),
                      wt_publisher_origin_name(e->identity.origin),
-                     e->impact_score, e->impact_confidence, e->measured_ms);
+                     e->impact_score, e->impact_confidence, extra_locations);
         } else {
             snprintf(r->reason, sizeof(r->reason),
                      "Startup entry '%ls' (%s) scored %d/100 impact "
@@ -1530,12 +1637,15 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
             wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
                        "impact score (publisher/heuristic/runtime)");
         }
-        break;
+        if (suppress_image != NULL && suppress_cap > 0) {
+            (void)wt_identity_image_key(e->command, suppress_image, suppress_cap);
+        }
     }
 }
 
 static void wt_check_task_actions(const WT_ScanReport *report,
-                                  WT_RecommendationList *out)
+                                  WT_RecommendationList *out,
+                                  const wchar_t *suppress_image)
 {
     WT_ScheduledTask tasks[WT_MAX_SCHEDULED_TASKS];
     size_t count = 0;
@@ -1562,6 +1672,8 @@ static void wt_check_task_actions(const WT_ScanReport *report,
 
     for (size_t i = 0; i < count; ++i) {
         const WT_ScheduledTask *t = &tasks[i];
+        wchar_t task_key[MAX_PATH];
+
         if (!t->enabled) {
             continue;
         }
@@ -1573,6 +1685,13 @@ static void wt_check_task_actions(const WT_ScanReport *report,
             continue;
         }
         if (t->delay_seconds > 0) {
+            continue;
+        }
+        /* Phase 78: skip logon task when the same binary already has a
+         * Run/Startup-folder finding. */
+        if (suppress_image != NULL && suppress_image[0] != L'\0' &&
+            wt_identity_image_key(t->command, task_key, MAX_PATH) &&
+            _wcsicmp(task_key, suppress_image) == 0) {
             continue;
         }
 
@@ -1844,8 +1963,12 @@ WT_Result wt_generate_recommendations(const WT_ScanReport *report,
     wt_check_boot(report, out);
     wt_check_updates(report, out);
     wt_check_blockers(report, out);
-    wt_check_startup_actions(report, out);
-    wt_check_task_actions(report, out);
+    {
+        wchar_t startup_image[MAX_PATH];
+        startup_image[0] = L'\0';
+        wt_check_startup_actions(report, out, startup_image, MAX_PATH);
+        wt_check_task_actions(report, out, startup_image);
+    }
     wt_check_uninstall(report, out);
 
     return WT_OK;

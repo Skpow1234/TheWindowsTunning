@@ -52,9 +52,45 @@ int main(void)
               "unquoted with args");
     expect_wcs(path, L"C:\\Tools\\tool.exe", "unquoted with args value");
 
+    expect_ok(wt_identity_extract_path(L"C:\\Program Files\\App\\app.exe", path,
+                                       MAX_PATH),
+              "unquoted Program Files path");
+    expect_wcs(path, L"C:\\Program Files\\App\\app.exe",
+               "unquoted Program Files value");
+
     if (wt_identity_extract_path(L"   ", path, MAX_PATH) == WT_OK) {
         fputs("FAIL empty should not succeed\n", stderr);
         g_failed = 1;
+    }
+
+    /* Phase 78: same image across Run / folder / task command lines. */
+    {
+        wchar_t key[MAX_PATH];
+        if (!wt_identity_image_key(
+                L"\"C:\\Program Files\\App\\app.exe\" --flag", key, MAX_PATH)) {
+            fputs("FAIL image key from quoted command\n", stderr);
+            g_failed = 1;
+        } else if (wcscmp(key, L"c:\\program files\\app\\app.exe") != 0) {
+            fprintf(stderr, "FAIL image key normalize: got '%ls'\n", key);
+            g_failed = 1;
+        }
+        if (!wt_identity_same_image(
+                L"C:\\Program Files\\App\\app.exe",
+                L"\"C:\\Program Files\\App\\app.exe\" /silent")) {
+            fputs("FAIL same_image Run vs folder-style command\n", stderr);
+            g_failed = 1;
+        }
+        if (!wt_identity_same_image(
+                L"C:\\Program Files\\App\\app.exe",
+                L"c:/Program Files/App/app.exe")) {
+            fputs("FAIL same_image slash/case variants\n", stderr);
+            g_failed = 1;
+        }
+        if (wt_identity_same_image(L"C:\\Program Files\\App\\app.exe",
+                                   L"C:\\Program Files\\Other\\other.exe")) {
+            fputs("FAIL same_image different binaries\n", stderr);
+            g_failed = 1;
+        }
     }
 
     if (strcmp(wt_signature_status_name(WT_SIG_UNSIGNED), "unsigned") != 0 ||
