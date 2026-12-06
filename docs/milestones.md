@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–79 are done. See [`roadmap.md`](roadmap.md). Phases 80–157 are
+Phases 0–80 are done. See [`roadmap.md`](roadmap.md). Phases 81–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -323,9 +323,13 @@ Unsigned alone is never treated as malware.
 
 ### Phase 80 — Why confidence is low
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Explain a low score: one sample, missing boot log, or access denied.
+When `confidence_percent` is at or below 70, `confidence_basis` appends
+`(low: one sample|missing boot log|access denied)`. Scan stores `boot_result`
+so access denied vs missing log can be distinguished. Startup/task findings
+without measured delay note the same boot causes in their confidence basis.
 
 ### Phase 81 — Command help
 

@@ -563,6 +563,8 @@ confidence basis (why that percent), reason (with the measured number that
 triggered it), expected impact, risk level, requires-admin,
 rollback-available, and the command to apply (if any). Text mode prints
 `Confidence basis:` under each finding; JSON emits `confidence_basis`.
+When confidence is low (≤70%), the basis adds `(low: one sample)`,
+`(low: missing boot log)`, or `(low: access denied)` as applicable.
 The same startup binary registered in Run, a Startup folder, and a logon
 task yields one `WT-STARTUP-002` (and no duplicate `WT-TASK-001` for that
 image). Startup and task findings attach `publisher` and `signature` (text and

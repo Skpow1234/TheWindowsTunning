@@ -23,7 +23,9 @@ failures are recorded rather than fatal.
 - Phase 35 confidence engine scores recommendations from sample count, scan
   window duration, and peak−average spread; mild single-sample CPU/GPU/disk
   alarms are suppressed (extreme ≥ 95% still allowed with lower confidence).
-  Each recommendation includes `confidence_basis` in text/JSON.
+  Each recommendation includes `confidence_basis` in text/JSON. Phase 80
+  appends `(low: one sample|missing boot log|access denied)` when the score
+  is ≤70%.
 
 ### Phase 15 commands
 

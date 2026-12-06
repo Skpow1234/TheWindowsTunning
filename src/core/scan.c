@@ -564,6 +564,7 @@ static WT_Result wt_run_scan_once(const WT_ScanOptions *opts,
     t0 = wt_scan_qpc_now();
     WT_Result boot_r = wt_collect_boot_report(&report->boot, NULL);
     wt_scan_time_add(report, WT_COLLECTOR_BOOT, t0, qpc_freq);
+    report->boot_result = boot_r;
     report->boot_ok = (boot_r == WT_OK);
     if (boot_r != WT_OK && boot_r != WT_ERR_NOT_FOUND) {
         WT_LOGD("boot metrics unavailable (%s)", wt_result_to_string(boot_r));

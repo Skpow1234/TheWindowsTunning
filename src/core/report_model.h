@@ -116,6 +116,7 @@ typedef struct WT_ScanReport {
     int processes_ok;
     int power_ok;
     int boot_ok;
+    WT_Result boot_result; /* Phase 80: why boot collection failed (access denied, …) */
     int updates_ok;
     int gpu_ok;
     int audio_ok;

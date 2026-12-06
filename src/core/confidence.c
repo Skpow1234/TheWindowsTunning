@@ -215,12 +215,52 @@ int wt_confidence_should_emit(const WT_ScanReport *report, WT_ConfMetric metric,
     return confidence >= WT_CONF_EMIT_MIN;
 }
 
+void wt_confidence_low_reason(const WT_ScanReport *report, WT_ConfMetric metric,
+                              int confidence, char *out, size_t out_cap)
+{
+    unsigned int ok;
+
+    if (out == NULL || out_cap == 0) {
+        return;
+    }
+    out[0] = '\0';
+    if (confidence > WT_CONF_LOW_PCT) {
+        return;
+    }
+
+    /* Prefer the most actionable cause (Phase 80). */
+    if (report != NULL && report->boot_result == WT_ERR_ACCESS_DENIED &&
+        (metric == WT_CONF_BOOT || metric == WT_CONF_SNAPSHOT)) {
+        snprintf(out, out_cap, "access denied");
+        return;
+    }
+    if (metric == WT_CONF_BOOT) {
+        if (report == NULL || !report->boot_ok ||
+            report->boot.history.count == 0 ||
+            report->boot_result == WT_ERR_NOT_FOUND) {
+            snprintf(out, out_cap, "missing boot log");
+            return;
+        }
+        if (report->boot.history.count <= 1) {
+            snprintf(out, out_cap, "one sample");
+            return;
+        }
+    }
+
+    ok = wt_conf_ok_samples(report, metric);
+    if (metric != WT_CONF_SNAPSHOT && ok <= 1u) {
+        snprintf(out, out_cap, "one sample");
+        return;
+    }
+}
+
 void wt_confidence_basis(const WT_ScanReport *report, WT_ConfMetric metric,
-                         char *out, size_t out_cap)
+                         int confidence, char *out, size_t out_cap)
 {
     unsigned int ok;
     unsigned long window_ms;
     double spread;
+    char low[40];
 
     if (out == NULL || out_cap == 0) {
         return;
@@ -236,14 +276,9 @@ void wt_confidence_basis(const WT_ScanReport *report, WT_ConfMetric metric,
 
     if (metric == WT_CONF_SNAPSHOT) {
         snprintf(out, out_cap, "snapshot (not sample-averaged)");
-        return;
-    }
-    if (metric == WT_CONF_BOOT) {
+    } else if (metric == WT_CONF_BOOT) {
         snprintf(out, out_cap, "%u boot history sample(s)", ok);
-        return;
-    }
-
-    if (ok <= 1u) {
+    } else if (ok <= 1u) {
         snprintf(out, out_cap, "single sample");
     } else if (window_ms > 0) {
         snprintf(out, out_cap, "%u samples over %.1fs", ok,
@@ -252,8 +287,16 @@ void wt_confidence_basis(const WT_ScanReport *report, WT_ConfMetric metric,
         snprintf(out, out_cap, "%u samples", ok);
     }
 
-    if (spread > 15.0 && out_cap > strlen(out) + 24) {
+    if (metric != WT_CONF_SNAPSHOT && metric != WT_CONF_BOOT &&
+        spread > 15.0 && out_cap > strlen(out) + 24) {
         size_t n = strlen(out);
         snprintf(out + n, out_cap - n, "; spread %.0f pp", spread);
+    }
+
+    /* Phase 80: name why the score is low when applicable. */
+    wt_confidence_low_reason(report, metric, confidence, low, sizeof(low));
+    if (low[0] != '\0' && out_cap > strlen(out) + strlen(low) + 10) {
+        size_t n = strlen(out);
+        snprintf(out + n, out_cap - n, " (low: %s)", low);
     }
 }

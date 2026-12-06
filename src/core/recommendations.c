@@ -133,8 +133,33 @@ static void wt_rec_set_confidence(WT_Recommendation *r, const WT_ScanReport *rep
         return;
     }
     r->confidence_percent = wt_confidence_compute(rep, metric, base);
-    wt_confidence_basis(rep, metric, r->confidence_basis,
+    wt_confidence_basis(rep, metric, r->confidence_percent, r->confidence_basis,
                         sizeof(r->confidence_basis));
+}
+
+/* Phase 80: when measured boot data is missing, name why confidence is lower. */
+static void wt_rec_set_impact_basis(WT_Recommendation *r,
+                                    const WT_ScanReport *report,
+                                    int measured_available)
+{
+    if (r == NULL) {
+        return;
+    }
+    if (measured_available) {
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "impact score + measured login delay");
+        return;
+    }
+    if (report != NULL && report->boot_result == WT_ERR_ACCESS_DENIED) {
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "impact score (low: access denied)");
+    } else if (report != NULL && !report->boot_ok) {
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "impact score (low: missing boot log)");
+    } else {
+        wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
+                   "impact score (publisher/heuristic/runtime)");
+    }
 }
 
 static void wt_check_power(const WT_ScanReport *rep, WT_RecommendationList *out)
@@ -571,8 +596,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
                 r->confidence_percent =
                     wt_disk_active_confidence(rep, 70, 80);
             }
-            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_basis,
-                                sizeof(r->confidence_basis));
+            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_percent,
+                                r->confidence_basis, sizeof(r->confidence_basis));
             wt_str_set(r->action, sizeof(r->action),
                        "Review disk-heavy processes; let scans/indexing finish.");
             r->severity = WT_SEVERITY_MEDIUM;
@@ -615,8 +640,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
             r->severity = WT_SEVERITY_MEDIUM;
             r->risk = WT_RISK_NONE;
             r->confidence_percent = (rep->scan_sample_count > 1) ? 80 : 70;
-            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_basis,
-                                sizeof(r->confidence_basis));
+            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_percent,
+                                r->confidence_basis, sizeof(r->confidence_basis));
         }
     } else if (rep->disk_throughput_ok && thru >= WT_DISK_THRU_HIGH_BPS) {
         WT_Recommendation *r = wt_rec_add(out);
@@ -650,8 +675,8 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
             r->severity = WT_SEVERITY_INFO;
             r->risk = WT_RISK_NONE;
             r->confidence_percent = (rep->scan_sample_count > 1) ? 80 : 70;
-            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_basis,
-                                sizeof(r->confidence_basis));
+            wt_confidence_basis(rep, WT_CONF_DISK, r->confidence_percent,
+                                r->confidence_basis, sizeof(r->confidence_basis));
         }
     }
 
@@ -1232,8 +1257,8 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
             r->risk = WT_RISK_NONE;
             r->confidence_percent =
                 wt_confidence_compute(rep, WT_CONF_BOOT, conf);
-            wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_basis,
-                                sizeof(r->confidence_basis));
+            wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
+                                r->confidence_basis, sizeof(r->confidence_basis));
         }
     }
 
@@ -1271,7 +1296,8 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
                 r->severity = WT_SEVERITY_MEDIUM;
                 r->risk = WT_RISK_NONE;
                 r->confidence_percent = deg_conf;
-                wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_basis,
+                wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
+                                    r->confidence_basis,
                                     sizeof(r->confidence_basis));
             }
         }
@@ -1681,13 +1707,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         r->requires_admin = (wcsstr(e->id, L"HKLM") != NULL) ? 1 : 0;
         r->rollback_available = 1;
         r->confidence_percent = e->impact_confidence;
-        if (e->measured_available) {
-            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
-                       "impact score + measured login delay");
-        } else {
-            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
-                       "impact score (publisher/heuristic/runtime)");
-        }
+        wt_rec_set_impact_basis(r, report, e->measured_available);
         if (suppress_image != NULL && suppress_cap > 0) {
             (void)wt_identity_image_key(e->command, suppress_image, suppress_cap);
         }
@@ -1786,13 +1806,7 @@ static void wt_check_task_actions(const WT_ScanReport *report,
         r->requires_admin = 0;
         r->rollback_available = 1;
         r->confidence_percent = t->impact_confidence;
-        if (t->measured_available) {
-            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
-                       "impact score + measured login delay");
-        } else {
-            wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
-                       "impact score (publisher/heuristic/runtime)");
-        }
+        wt_rec_set_impact_basis(r, report, t->measured_available);
         break;
     }
 }
