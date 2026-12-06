@@ -105,7 +105,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 73 | Counter catalog | Done |
 | 74 | Numbers in recommendation reasons | Done |
 | 75 | Confidence basis in text and doctor plan | Done |
-| 76–83 | Clearer explanations | Planned |
+| 76 | Doctor groups (measured / advisory / applyable) | Done |
+| 77–83 | Clearer explanations | Planned |
 | 84–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |

@@ -19,6 +19,9 @@ Schema major bump for fleet/automation clarity after Phases 18–46.
 - Scan: multi-sample `scan` confidence block, disk throughput/queue, GPU,
   thermal/power budget fields where collected.
 - Recommendations: `confidence_percent`, `confidence_basis`.
+- Doctor plan (`doctor --plan --json`): `measured_count`, `advisory_count`,
+  `applyable_count`, and per-step `group` (`measured` / `advisory` /
+  `applyable`).
 - Boot: history, cold/warm kind, waterfall/components.
 - Updates / blockers / tasks / apps JSON surfaces.
 - Fleet pack result JSON (`document` / `kind`: `fleet_pack_result`).

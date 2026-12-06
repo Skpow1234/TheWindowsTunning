@@ -9,6 +9,13 @@
 
 #define WT_MAX_DOCTOR_STEPS WT_MAX_RECOMMENDATIONS
 
+/* Phase 76: how a doctor step is presented. Applyable wins over measured. */
+typedef enum WT_DoctorGroup {
+    WT_DOCTOR_GROUP_MEASURED = 0, /* sample / sensor / boot measurement */
+    WT_DOCTOR_GROUP_ADVISORY,     /* review-only state (updates, blockers, …) */
+    WT_DOCTOR_GROUP_APPLYABLE     /* confirmed apply path exists */
+} WT_DoctorGroup;
+
 typedef struct WT_DoctorPlanStep {
     int order; /* 1-based sequence */
     char rec_id[64];
@@ -23,13 +30,16 @@ typedef struct WT_DoctorPlanStep {
     int confidence_percent;
     char confidence_basis[96]; /* Phase 75: same basis as the recommendation */
     int applyable; /* 1 = safe apply path exists; still needs confirm */
+    WT_DoctorGroup group; /* Phase 76 */
 } WT_DoctorPlanStep;
 
 typedef struct WT_DoctorPlan {
     WT_DoctorPlanStep steps[WT_MAX_DOCTOR_STEPS];
     size_t count;
+    size_t measured_count;
+    size_t advisory_count;
     size_t applyable_count;
-    size_t review_count;
+    size_t review_count; /* measured + advisory (non-applyable) */
 } WT_DoctorPlan;
 
 void wt_doctor_plan_init(WT_DoctorPlan *plan);
@@ -43,5 +53,9 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan);
 
 /* True when the recommendation has a confirmed-apply path (not advisory-only). */
 int wt_doctor_step_is_applyable(const WT_Recommendation *rec);
+
+/* Phase 76: measured / advisory / applyable classification. */
+WT_DoctorGroup wt_doctor_step_group(const WT_Recommendation *rec);
+const char *wt_doctor_group_name(WT_DoctorGroup group);
 
 #endif /* WINTUNE_DOCTOR_PLAN_H */

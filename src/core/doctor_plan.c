@@ -36,6 +36,16 @@ static const char *wt_doctor_risk_name(WT_Risk risk)
     }
 }
 
+const char *wt_doctor_group_name(WT_DoctorGroup group)
+{
+    switch (group) {
+    case WT_DOCTOR_GROUP_MEASURED:  return "measured";
+    case WT_DOCTOR_GROUP_ADVISORY:  return "advisory";
+    case WT_DOCTOR_GROUP_APPLYABLE: return "applyable";
+    default:                        return "advisory";
+    }
+}
+
 int wt_doctor_step_is_applyable(const WT_Recommendation *rec)
 {
     if (rec == NULL || rec->action[0] == '\0') {
@@ -52,6 +62,35 @@ int wt_doctor_step_is_applyable(const WT_Recommendation *rec)
         return 1;
     }
     return 0;
+}
+
+WT_DoctorGroup wt_doctor_step_group(const WT_Recommendation *rec)
+{
+    const char *id;
+
+    if (wt_doctor_step_is_applyable(rec)) {
+        return WT_DOCTOR_GROUP_APPLYABLE;
+    }
+    if (rec == NULL) {
+        return WT_DOCTOR_GROUP_ADVISORY;
+    }
+    id = rec->id;
+    /* Live sample / sensor / boot measurements (still review-only). */
+    if (strncmp(id, "WT-MEMORY-", 10) == 0 ||
+        strncmp(id, "WT-DISK-", 8) == 0 ||
+        strncmp(id, "WT-CPU-", 7) == 0 ||
+        strncmp(id, "WT-GPU-", 7) == 0 ||
+        strncmp(id, "WT-BOOT-", 8) == 0 ||
+        strncmp(id, "WT-AUDIO-", 9) == 0 ||
+        strncmp(id, "WT-SEARCH-", 10) == 0 ||
+        strncmp(id, "WT-RELIABILITY-", 15) == 0 ||
+        strncmp(id, "WT-MAINT-", 9) == 0 ||
+        strcmp(id, "WT-STARTUP-001") == 0 ||
+        strcmp(id, "WT-POWER-003") == 0 ||
+        strcmp(id, "WT-POWER-004") == 0) {
+        return WT_DOCTOR_GROUP_MEASURED;
+    }
+    return WT_DOCTOR_GROUP_ADVISORY;
 }
 
 /* Lower = earlier in the guided sequence. */
@@ -93,10 +132,16 @@ static int wt_doctor_category_rank(const char *id)
 static int wt_doctor_step_less(const WT_DoctorPlanStep *a,
                                const WT_DoctorPlanStep *b)
 {
-    int ra = wt_doctor_category_rank(a->rec_id);
-    int rb = wt_doctor_category_rank(b->rec_id);
-    if (ra != rb) {
-        return ra < rb;
+    /* Phase 76: measured -> advisory -> applyable. */
+    if (a->group != b->group) {
+        return a->group < b->group;
+    }
+    {
+        int ra = wt_doctor_category_rank(a->rec_id);
+        int rb = wt_doctor_category_rank(b->rec_id);
+        if (ra != rb) {
+            return ra < rb;
+        }
     }
     if (a->severity != b->severity) {
         return a->severity > b->severity;
@@ -114,9 +159,13 @@ static void wt_doctor_fill_note(WT_DoctorPlanStep *step)
                          "Confirm this apply separately"
                          "%s. Preview with --dry-run first if unsure.",
                          step->requires_admin ? " (admin required)" : "");
+    } else if (step->group == WT_DOCTOR_GROUP_MEASURED) {
+        StringCchCopyA(step->note, sizeof(step->note),
+                       "Measured finding - review only. No automatic apply.");
     } else {
         StringCchCopyA(step->note, sizeof(step->note),
-                       "Review only - no automatic apply. Follow the command.");
+                       "Advisory - review only. Follow the command; no "
+                       "automatic apply.");
     }
 }
 
@@ -187,10 +236,15 @@ WT_Result wt_doctor_plan_build(const WT_RecommendationList *recs,
         StringCchCopyA(s->confidence_basis, sizeof(s->confidence_basis),
                        r->confidence_basis);
         s->applyable = wt_doctor_step_is_applyable(r);
+        s->group = wt_doctor_step_group(r);
         wt_doctor_fill_note(s);
-        if (s->applyable) {
+        if (s->group == WT_DOCTOR_GROUP_APPLYABLE) {
             out->applyable_count++;
+        } else if (s->group == WT_DOCTOR_GROUP_MEASURED) {
+            out->measured_count++;
+            out->review_count++;
         } else {
+            out->advisory_count++;
             out->review_count++;
         }
         out->count++;
@@ -213,8 +267,40 @@ WT_Result wt_doctor_plan_build(const WT_RecommendationList *recs,
     return WT_OK;
 }
 
+static void wt_doctor_print_step_text(FILE *out, const WT_DoctorPlanStep *s)
+{
+    fprintf(out, "%d. [%s] %s - %s\n", s->order, s->rec_id, s->title,
+            s->applyable ? "APPLY" : "REVIEW");
+    fprintf(out, "   Group: %s\n", wt_doctor_group_name(s->group));
+    fprintf(out, "   Severity: %s  Risk: %s  Confidence: %d%%\n",
+            wt_doctor_severity_name(s->severity),
+            wt_doctor_risk_name(s->risk), s->confidence_percent);
+    if (s->confidence_basis[0] != '\0') {
+        fprintf(out, "   Confidence basis: %s\n", s->confidence_basis);
+    }
+    if (s->depends_on[0] != '\0') {
+        fprintf(out, "   After: %s\n", s->depends_on);
+    }
+    fprintf(out, "   Command: %s\n", s->command);
+    if (s->applyable) {
+        fprintf(out, "   Preview: %s --dry-run\n", s->command);
+    }
+    fprintf(out, "   Note: %s\n\n", s->note);
+}
+
 void wt_doctor_plan_print_text(FILE *out, const WT_DoctorPlan *plan)
 {
+    static const WT_DoctorGroup k_groups[] = {
+        WT_DOCTOR_GROUP_MEASURED,
+        WT_DOCTOR_GROUP_ADVISORY,
+        WT_DOCTOR_GROUP_APPLYABLE,
+    };
+    static const char *k_headers[] = {
+        "Measured findings",
+        "Advisory",
+        "Applyable with confirmation",
+    };
+
     if (out == NULL || plan == NULL) {
         return;
     }
@@ -222,10 +308,12 @@ void wt_doctor_plan_print_text(FILE *out, const WT_DoctorPlan *plan)
     fputs("\nGuided Doctor Plan\n", out);
     fputs("------------------\n", out);
     fprintf(out,
-            "%zu step(s): %zu can be applied with confirmation, %zu review-only.\n"
+            "%zu step(s): %zu measured, %zu advisory, %zu applyable with "
+            "confirmation.\n"
             "WinTune never applies the whole plan in one shot - confirm each "
             "mutating step (or use --dry-run to preview).\n\n",
-            plan->count, plan->applyable_count, plan->review_count);
+            plan->count, plan->measured_count, plan->advisory_count,
+            plan->applyable_count);
 
     if (plan->count == 0) {
         fputs("No steps. Nothing needs attention based on the current samples.\n",
@@ -233,24 +321,18 @@ void wt_doctor_plan_print_text(FILE *out, const WT_DoctorPlan *plan)
         return;
     }
 
-    for (size_t i = 0; i < plan->count; ++i) {
-        const WT_DoctorPlanStep *s = &plan->steps[i];
-        fprintf(out, "%d. [%s] %s - %s\n", s->order, s->rec_id, s->title,
-                s->applyable ? "APPLY" : "REVIEW");
-        fprintf(out, "   Severity: %s  Risk: %s  Confidence: %d%%\n",
-                wt_doctor_severity_name(s->severity),
-                wt_doctor_risk_name(s->risk), s->confidence_percent);
-        if (s->confidence_basis[0] != '\0') {
-            fprintf(out, "   Confidence basis: %s\n", s->confidence_basis);
+    for (size_t g = 0; g < sizeof(k_groups) / sizeof(k_groups[0]); ++g) {
+        size_t shown = 0;
+        for (size_t i = 0; i < plan->count; ++i) {
+            if (plan->steps[i].group == k_groups[g]) {
+                if (shown == 0) {
+                    fprintf(out, "%s\n", k_headers[g]);
+                    fputs("----------------------------\n", out);
+                }
+                wt_doctor_print_step_text(out, &plan->steps[i]);
+                shown++;
+            }
         }
-        if (s->depends_on[0] != '\0') {
-            fprintf(out, "   After: %s\n", s->depends_on);
-        }
-        fprintf(out, "   Command: %s\n", s->command);
-        if (s->applyable) {
-            fprintf(out, "   Preview: %s --dry-run\n", s->command);
-        }
-        fprintf(out, "   Note: %s\n\n", s->note);
     }
 }
 
@@ -281,6 +363,8 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan)
     fputs("  \"command\": \"doctor\",\n", out);
     fputs("  \"guided_plan\": {\n", out);
     fprintf(out, "    \"step_count\": %zu,\n", plan->count);
+    fprintf(out, "    \"measured_count\": %zu,\n", plan->measured_count);
+    fprintf(out, "    \"advisory_count\": %zu,\n", plan->advisory_count);
     fprintf(out, "    \"applyable_count\": %zu,\n", plan->applyable_count);
     fprintf(out, "    \"review_count\": %zu,\n", plan->review_count);
     fputs("    \"note\": \"Confirm each apply separately. Never fix-everything "
@@ -328,6 +412,8 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan)
             fputs("null", out);
         }
         fputs(",\n", out);
+        fprintf(out, "        \"group\": \"%s\",\n",
+                wt_doctor_group_name(s->group));
         fprintf(out, "        \"applyable\": %s,\n",
                 s->applyable ? "true" : "false");
         fprintf(out, "        \"confirm_required\": %s,\n",

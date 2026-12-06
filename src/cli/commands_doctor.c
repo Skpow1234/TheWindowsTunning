@@ -14,6 +14,7 @@
 static void wt_print_doctor_summary(const WT_RecommendationList *recs)
 {
     size_t high = 0, medium = 0, low = 0;
+    size_t measured = 0, advisory = 0, applyable = 0;
     for (size_t i = 0; i < recs->count; ++i) {
         switch (recs->items[i].severity) {
         case WT_SEVERITY_CRITICAL:
@@ -21,11 +22,18 @@ static void wt_print_doctor_summary(const WT_RecommendationList *recs)
         case WT_SEVERITY_MEDIUM: medium++; break;
         default:                 low++;    break;
         }
+        switch (wt_doctor_step_group(&recs->items[i])) {
+        case WT_DOCTOR_GROUP_MEASURED:  measured++;  break;
+        case WT_DOCTOR_GROUP_APPLYABLE: applyable++; break;
+        default:                        advisory++;  break;
+        }
     }
 
     printf("\nSummary: %zu recommendation(s)", recs->count);
     if (recs->count > 0) {
-        printf(" - %zu high, %zu medium, %zu low/info", high, medium, low);
+        printf(" - %zu measured, %zu advisory, %zu applyable", measured,
+               advisory, applyable);
+        printf(" (%zu high, %zu medium, %zu low/info)", high, medium, low);
     }
     printf("\n");
     if (high > 0) {

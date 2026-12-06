@@ -673,10 +673,10 @@ wintune doctor --plan --json
 
 `--plan` focuses output on the sequenced checklist (still runs a scan to build
 recommendations). Default `doctor` text mode appends the same guided plan after
-the scan summary. Plan steps include the same confidence percent and basis as
-the underlying recommendation. Each APPLY step still requires its own
-confirmation (or `--dry-run` preview) — there is no apply-all / fix-everything
-path.
+the scan summary. Plan steps are grouped into **measured**, **advisory**, and
+**applyable**, and include the same confidence percent and basis as the
+underlying recommendation. Each APPLY step still requires its own confirmation
+(or `--dry-run` preview) — there is no apply-all / fix-everything path.
 
 ---
 

@@ -64,21 +64,33 @@ int main(void)
     expect_true(wt_doctor_step_is_applyable(&recs.items[3]) == 0, "blocker review");
     expect_true(wt_doctor_step_is_applyable(&recs.items[4]) == 1, "task apply");
 
+    expect_true(wt_doctor_step_group(&recs.items[0]) == WT_DOCTOR_GROUP_APPLYABLE,
+                "startup group applyable");
+    expect_true(wt_doctor_step_group(&recs.items[2]) == WT_DOCTOR_GROUP_MEASURED,
+                "memory group measured");
+    expect_true(wt_doctor_step_group(&recs.items[3]) == WT_DOCTOR_GROUP_ADVISORY,
+                "blocker group advisory");
+
     WT_DoctorPlan plan;
     expect_true(wt_doctor_plan_build(&recs, &plan) == WT_OK, "build ok");
     expect_int((int)plan.count, 5, "count");
+    expect_int((int)plan.measured_count, 1, "measured");
+    expect_int((int)plan.advisory_count, 1, "advisory");
     expect_int((int)plan.applyable_count, 3, "applyable");
     expect_int((int)plan.review_count, 2, "review");
 
-    /* Order: blocker -> power -> memory -> startup -> task */
-    expect_true(strcmp(plan.steps[0].rec_id, "WT-BLOCKER-001") == 0, "1st blocker");
-    expect_true(strcmp(plan.steps[1].rec_id, "WT-POWER-001") == 0, "2nd power");
-    expect_true(strcmp(plan.steps[2].rec_id, "WT-MEMORY-001") == 0, "3rd memory");
+    /* Phase 76 order: measured -> advisory -> applyable */
+    expect_true(strcmp(plan.steps[0].rec_id, "WT-MEMORY-001") == 0, "1st memory");
+    expect_true(plan.steps[0].group == WT_DOCTOR_GROUP_MEASURED, "1st measured");
+    expect_true(strcmp(plan.steps[1].rec_id, "WT-BLOCKER-001") == 0, "2nd blocker");
+    expect_true(plan.steps[1].group == WT_DOCTOR_GROUP_ADVISORY, "2nd advisory");
+    expect_true(strcmp(plan.steps[2].rec_id, "WT-POWER-001") == 0, "3rd power");
     expect_true(strcmp(plan.steps[3].rec_id, "WT-STARTUP-002") == 0, "4th startup");
     expect_true(strcmp(plan.steps[4].rec_id, "WT-TASK-001") == 0, "5th task");
+    expect_true(plan.steps[2].group == WT_DOCTOR_GROUP_APPLYABLE, "3rd applyable");
 
-    expect_true(plan.steps[1].depends_on[0] != '\0' &&
-                    strcmp(plan.steps[1].depends_on, "WT-BLOCKER-001") == 0,
+    expect_true(plan.steps[2].depends_on[0] != '\0' &&
+                    strcmp(plan.steps[2].depends_on, "WT-BLOCKER-001") == 0,
                 "power after blocker");
     expect_true(plan.steps[3].depends_on[0] != '\0' &&
                     strcmp(plan.steps[3].depends_on, "WT-POWER-001") == 0,
@@ -118,6 +130,15 @@ int main(void)
                     expect_true(strstr(buf, "Confidence basis: unit-test basis") !=
                                     NULL,
                                 "doctor plan text prints confidence basis");
+                    expect_true(strstr(buf, "Measured findings") != NULL,
+                                "doctor plan text has measured section");
+                    expect_true(strstr(buf, "Advisory") != NULL,
+                                "doctor plan text has advisory section");
+                    expect_true(strstr(buf, "Applyable with confirmation") != NULL,
+                                "doctor plan text has applyable section");
+                    expect_true(strstr(buf, "1 measured, 1 advisory, 3 applyable") !=
+                                    NULL,
+                                "doctor plan text prints group counts");
                 }
             }
             DeleteFileA(path);

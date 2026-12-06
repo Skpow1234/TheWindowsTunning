@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–75 are done. See [`roadmap.md`](roadmap.md). Phases 76–157 are
+Phases 0–76 are done. See [`roadmap.md`](roadmap.md). Phases 77–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -280,9 +280,15 @@ steps copy the same basis from the underlying recommendation.
 
 ### Phase 76 — Doctor groups
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Group doctor output into measured, advisory, and applyable.
+The guided plan sorts and prints three sections: measured findings (sample /
+sensor / boot measurements that stay review-only), advisory (state guidance
+such as updates and blockers), and applyable with confirmation (the six apply
+ids). Each step carries a `group` field; plan JSON exposes `measured_count`,
+`advisory_count`, and `applyable_count`. Doctor text summary uses the same
+counts. Applyable wins when a finding also has measured impact.
 
 ### Phase 77 — Next command
 
