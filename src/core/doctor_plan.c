@@ -56,6 +56,7 @@ int wt_doctor_step_is_applyable(const WT_Recommendation *rec)
         return 1;
     }
     if (strncmp(rec->action, "wintune apply WT-STARTUP-001", 27) == 0 ||
+        strncmp(rec->action, "wintune apply WT-STARTUP-002", 27) == 0 ||
         strncmp(rec->action, "wintune apply WT-STARTUP-DISABLE", 31) == 0 ||
         strncmp(rec->action, "wintune apply WT-STARTUP-DELAY", 29) == 0 ||
         strncmp(rec->action, "wintune apply WT-TASK-DISABLE", 28) == 0 ||

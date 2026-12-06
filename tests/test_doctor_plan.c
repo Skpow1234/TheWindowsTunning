@@ -44,8 +44,8 @@ int main(void)
     WT_RecommendationList recs;
     memset(&recs, 0, sizeof(recs));
 
-    fill_rec(&recs.items[0], "WT-STARTUP-002", "Disable heavy startup",
-             "wintune apply WT-STARTUP-DISABLE \"HKCU\\Run:App\"",
+    fill_rec(&recs.items[0], "WT-STARTUP-002", "Delay heavy startup",
+             "wintune apply WT-STARTUP-002 \"HKCU\\Run:App\" --seconds 30",
              WT_SEVERITY_MEDIUM, 1);
     fill_rec(&recs.items[1], "WT-POWER-001", "Use High performance",
              "wintune apply WT-POWER-001", WT_SEVERITY_LOW, 1);

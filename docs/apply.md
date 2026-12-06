@@ -15,6 +15,7 @@ single source of truth for what `wintune apply` can execute.
 | `WT-POWER-001` | Switch to High performance | Rollback restores previous GUID |
 | `WT-POWER-002` | Switch to Balanced | Rollback restores previous GUID |
 | `WT-STARTUP-001` | Disable startup entry (measured impact) | Requires target startup id; same StartupApproved path as disable |
+| `WT-STARTUP-002` | Delay startup entry (high impact) | Requires target startup id; same StartupApproved delay path (default 30 s) |
 | `WT-STARTUP-DISABLE` | Disable startup entry | Requires target startup id |
 | `WT-STARTUP-DELAY` | Delay startup entry | Requires target id; default 30 s |
 | `WT-TASK-DISABLE` | Disable logon/boot task | Requires task id |
@@ -25,9 +26,10 @@ Advisory recommendations (`WT-MEMORY-001`, `WT-DISK-*`, `WT-CPU-001`,
 have **no automatic apply**. `wintune apply` returns a clear message pointing
 you to the suggested command in `wintune recommend`.
 
-Scan-time recommendations `WT-STARTUP-001` (when correlated), `WT-STARTUP-002`,
-and `WT-TASK-001` include a full `wintune apply …` command with the target id.
-Apply never guesses a startup target when the id is missing.
+Scan-time recommendations `WT-STARTUP-001` (when correlated) and
+`WT-STARTUP-002` include a full `wintune apply …` command with the target id.
+`WT-TASK-001` still points at `WT-TASK-DELAY`. Apply never guesses a startup
+target when the id is missing.
 
 ## Examples
 
@@ -43,6 +45,7 @@ wintune apply WT-POWER-001 --yes
 
 # Startup / tasks (target id as second argument — required, never guessed)
 wintune apply WT-STARTUP-001 "HKCU\Run:OneDrive"
+wintune apply WT-STARTUP-002 "HKCU\Run:Docker Desktop" --seconds 30
 wintune apply WT-STARTUP-DISABLE "HKCU\Run:OneDrive"
 wintune apply WT-STARTUP-DELAY "HKCU\Run:Docker Desktop" --seconds 45
 wintune apply WT-TASK-DELAY "task:\Vendor\App" --seconds 30

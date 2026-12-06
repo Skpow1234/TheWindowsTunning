@@ -1632,6 +1632,11 @@ static int wt_startup_entry_qualifies(const WT_StartupEntry *e)
     if (e == NULL || !e->enabled) {
         return 0;
     }
+    /* Phase 85: delay uses StartupApproved — RunOnce cannot be delayed. */
+    if (e->source == WT_STARTUP_SRC_HKCU_RUNONCE ||
+        e->source == WT_STARTUP_SRC_HKLM_RUNONCE) {
+        return 0;
+    }
     if (e->impact_score < WT_IMPACT_RECOMMEND_SCORE_MIN ||
         e->impact_confidence < WT_IMPACT_RECOMMEND_CONF_MIN) {
         return 0;
@@ -1765,7 +1770,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         }
         wt_str_set(r->id, sizeof(r->id), "WT-STARTUP-002");
         wt_str_set(r->title, sizeof(r->title),
-                   "Review disabling a high-impact startup entry");
+                   "Consider delaying a high-impact startup entry");
         wt_rec_attach_file_identity(r, &e->identity);
         wt_rec_format_publisher_clause(&e->identity, pub_clause,
                                        sizeof(pub_clause));
@@ -1776,8 +1781,9 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
                          "(confidence %d%%) with about %lu ms measured login "
                          "delay. %s. Same binary also appears in %u other Run/"
                          "Startup location(s); only one finding is reported. "
-                         "Disabling it can reduce login time; re-enable via "
-                         "Task Manager or WinTune rollback.",
+                         "Delaying it by 30 seconds can spread login work "
+                         "without removing the entry; undo via WinTune "
+                         "rollback.",
                          e->name, wt_startup_source_name(e->source),
                          e->impact_score, e->impact_confidence, e->measured_ms,
                          pub_clause, extra_locations);
@@ -1785,8 +1791,9 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
                 snprintf(r->reason, sizeof(r->reason),
                          "Startup entry '%ls' (%s) scored %d/100 impact "
                          "(confidence %d%%) with about %lu ms measured login "
-                         "delay. %s. Disabling it can reduce login time; "
-                         "re-enable via Task Manager or WinTune rollback.",
+                         "delay. %s. Delaying it by 30 seconds can spread "
+                         "login work without removing the entry; undo via "
+                         "WinTune rollback.",
                          e->name, wt_startup_source_name(e->source),
                          e->impact_score, e->impact_confidence, e->measured_ms,
                          pub_clause);
@@ -1796,8 +1803,9 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
                      "Startup entry '%ls' (%s) scored %d/100 impact "
                      "(confidence %d%%). %s. Same binary also appears in %u "
                      "other Run/Startup location(s); only one finding is "
-                     "reported. Disabling it can reduce login overhead; "
-                     "re-enable via Task Manager or WinTune rollback.",
+                     "reported. Delaying it by 30 seconds can spread login "
+                     "work without removing the entry; undo via WinTune "
+                     "rollback.",
                      e->name, wt_startup_source_name(e->source),
                      e->impact_score, e->impact_confidence, pub_clause,
                      extra_locations);
@@ -1805,13 +1813,14 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
             snprintf(r->reason, sizeof(r->reason),
                      "Startup entry '%ls' (%s) scored %d/100 impact "
                      "(confidence %d%%) from publisher/heuristic/runtime "
-                     "evidence. %s. Disabling it can reduce login overhead; "
-                     "re-enable via Task Manager or WinTune rollback.",
+                     "evidence. %s. Delaying it by 30 seconds can spread "
+                     "login work without removing the entry; undo via "
+                     "WinTune rollback.",
                      e->name, wt_startup_source_name(e->source),
                      e->impact_score, e->impact_confidence, pub_clause);
         }
         snprintf(r->action, sizeof(r->action),
-                 "wintune apply WT-STARTUP-DISABLE \"%ls\"", e->id);
+                 "wintune apply WT-STARTUP-002 \"%ls\" --seconds 30", e->id);
         r->severity = WT_SEVERITY_MEDIUM;
         r->risk = WT_RISK_LOW;
         r->requires_admin = (wcsstr(e->id, L"HKLM") != NULL) ? 1 : 0;

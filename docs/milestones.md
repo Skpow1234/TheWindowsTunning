@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–84 are done. See [`roadmap.md`](roadmap.md). Phases 85–120 and
+Phases 0–85 are done. See [`roadmap.md`](roadmap.md). Phases 86–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -365,7 +365,7 @@ the command list.
 
 ### Phase 85 — Apply startup delay
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Route `WT-STARTUP-002` through the existing delay path.
 

@@ -11,6 +11,8 @@ static const WT_ApplySpec g_apply_specs[] = {
     /* Phase 84: measured startup impact uses the same StartupApproved path. */
     { L"WT-STARTUP-001", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
     { L"WT-STARTUP-DISABLE", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
+    /* Phase 85: high-impact startup review uses StartupApproved delay. */
+    { L"WT-STARTUP-002", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN, 30 },
     { L"WT-STARTUP-DELAY", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN, 30 },
     { L"WT-TASK-DISABLE", WT_APPLY_TASK_DISABLE, WT_POWER_UNKNOWN, 0 },
     { L"WT-TASK-DELAY", WT_APPLY_TASK_DELAY, WT_POWER_UNKNOWN, 30 },
@@ -43,7 +45,6 @@ static const wchar_t *g_advisory_ids[] = {
     L"WT-UPDATE-003",
     L"WT-UPDATE-004",
     L"WT-BLOCKER-001",
-    L"WT-STARTUP-002",
     L"WT-TASK-001",
     L"WT-UNINSTALL-001",
 };
@@ -131,10 +132,12 @@ WT_Result wt_apply_from_request(const WT_ApplyRequest *req)
             }
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
                 StringCchPrintfA(msg, msg_cap,
-                                 "'%ls' requires a startup entry id.\n"
-                                 "Usage: wintune apply WT-STARTUP-DELAY "
-                                 "<startup-id> --seconds 30",
-                                 req->rec_id);
+                                 "'%ls' requires a startup entry id "
+                                 "(no guessing).\n"
+                                 "Usage: wintune apply %ls <startup-id> "
+                                 "--seconds 30\n"
+                                 "List ids with: wintune startup",
+                                 req->rec_id, req->rec_id);
                 return WT_ERR_INVALID_ARGUMENT;
             }
             return wt_action_set_startup_delay(req->target_id, delay,

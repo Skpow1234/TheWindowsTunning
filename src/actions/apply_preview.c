@@ -493,11 +493,20 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
                 delay = spec->default_delay_seconds;
             }
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
-                StringCchCopyA(out->summary, sizeof(out->summary),
-                               "WT-STARTUP-DELAY requires a startup entry id.");
+                StringCchPrintfA(out->summary, sizeof(out->summary),
+                                 "%ls requires a startup entry id.",
+                                 req->rec_id);
                 return WT_ERR_INVALID_ARGUMENT;
             }
-            return wt_apply_preview_startup_delay(req->target_id, delay, out);
+            {
+                WT_Result pr =
+                    wt_apply_preview_startup_delay(req->target_id, delay, out);
+                if (pr == WT_OK || out->summary[0] != '\0') {
+                    StringCchCopyW(out->rec_id, ARRAYSIZE(out->rec_id),
+                                   req->rec_id);
+                }
+                return pr;
+            }
         }
         case WT_APPLY_TASK_DISABLE:
             if (req->target_id == NULL || req->target_id[0] == L'\0') {

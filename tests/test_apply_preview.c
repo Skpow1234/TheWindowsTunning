@@ -76,6 +76,19 @@ int main(void)
     expect_true(!wt_apply_is_advisory_rec_id(L"WT-STARTUP-001"),
                 "startup-001 not advisory");
 
+    /* Phase 85: high-impact startup delay is applyable, still needs a target. */
+    req.rec_id = L"WT-STARTUP-002";
+    req.target_id = NULL;
+    expect_int(wt_apply_preview_from_request(&req, &preview),
+               WT_ERR_INVALID_ARGUMENT, "startup-002 needs target");
+    expect_true(wt_apply_spec_lookup(L"WT-STARTUP-002") != NULL,
+                "startup-002 in apply map");
+    expect_true(!wt_apply_is_advisory_rec_id(L"WT-STARTUP-002"),
+                "startup-002 not advisory");
+    expect_true(wt_apply_spec_lookup(L"WT-STARTUP-002")->kind ==
+                    WT_APPLY_STARTUP_DELAY,
+                "startup-002 is delay kind");
+
     req.rec_id = L"NOT-A-REAL-ID";
     expect_int(wt_apply_preview_from_request(&req, &preview), WT_ERR_NOT_FOUND,
                "unknown id");
