@@ -1,5 +1,6 @@
 #include "cli/commands_startup.h"
 #include "cli/cli.h"
+#include "cli/cli_output.h"
 #include "system/startup.h"
 #include "system/file_identity.h"
 #include "system/services.h"
@@ -17,22 +18,6 @@
 #include <stdlib.h>
 #include <wchar.h>
 #include <windows.h>
-
-static FILE *wt_open_output(const WT_CliOptions *opts, FILE **opened)
-{
-    *opened = NULL;
-    if (opts != NULL && opts->output_path != NULL) {
-        FILE *f = NULL;
-        if (_wfopen_s(&f, opts->output_path, L"wb") != 0 || f == NULL) {
-            fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                     opts->output_path);
-            return NULL;
-        }
-        *opened = f;
-        return f;
-    }
-    return stdout;
-}
 
 static void wt_print_startup_text(const WT_StartupEntry *entries, size_t count,
                                   int measured_mode)
@@ -356,14 +341,14 @@ static int wt_startup_delay_plan(const WT_CliOptions *opts)
 
     if (!do_apply) {
         if (opts != NULL && opts->json) {
-            FILE *opened = NULL;
-            FILE *out = wt_open_output(opts, &opened);
+            WT_CliOutput sink;
+            FILE *out = wt_cli_output_begin(&sink, opts->output_path);
             if (out == NULL) {
                 return 1;
             }
             wt_print_delay_plan_json(&plan, out);
-            if (opened != NULL) {
-                fclose(opened);
+            if (wt_cli_output_end(&sink, 1) != WT_OK) {
+                return 1;
             }
         } else {
             wt_print_delay_plan_text(&plan);
@@ -382,8 +367,8 @@ static int wt_startup_delay_plan(const WT_CliOptions *opts)
         r = wt_delay_plan_apply(&plan, opts != NULL && opts->yes, msg,
                                 sizeof(msg));
         if (opts != NULL && opts->json) {
-            FILE *opened = NULL;
-            FILE *out = wt_open_output(opts, &opened);
+            WT_CliOutput sink;
+            FILE *out = wt_cli_output_begin(&sink, opts->output_path);
             if (out == NULL) {
                 return 1;
             }
@@ -398,8 +383,8 @@ static int wt_startup_delay_plan(const WT_CliOptions *opts)
                 fputc(*p, out);
             }
             fprintf(out, "\"}\n");
-            if (opened != NULL) {
-                fclose(opened);
+            if (wt_cli_output_end(&sink, 1) != WT_OK) {
+                return 1;
             }
         } else if (msg[0] != '\0') {
             printf("%s\n", msg);
@@ -461,15 +446,16 @@ int wt_cmd_startup(const WT_CliOptions *opts)
 
     int rc = 0;
     if (opts != NULL && opts->json) {
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
         if (out == NULL) {
             free(entries);
             return 1;
         }
         wt_print_startup_json(entries, count, out);
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(entries);
+            return 1;
         }
     } else {
         wt_print_startup_text(entries, count, measured_mode);

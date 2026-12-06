@@ -474,13 +474,13 @@ end-user release polish.
 | 81 | Per-command help (flags / exits / mutate) | Done |
 | 82–157 | Next milestones: explain, apply, history, TUI, CLI, service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
 
-Commands that are recognized but not yet implemented print a clear notice and
-exit non-zero.
+Unknown commands print a clear notice and exit non-zero (usage).
 
 ### Current limitations
 
-- `--json` and `--output` work for `scan`, `top`, `recommend`, `doctor`, `power`,
-  `rollback list`, `report`, and `fleet pack`.
+- `--json` and atomic `--output` (temp then replace) work across the public CLI,
+  including `scan`, `top`, `recommend`, `doctor`, `startup`, `services`, `boot`,
+  `report`, and `fleet pack`.
 - `wintune fleet pack --input <dir>` bundles multi-host JSON reports locally (no upload).
 - `top --watch` is live when stdin and stdout are both interactive; it falls
   back to a single snapshot over piped/one-shot SSH (silent fallback with

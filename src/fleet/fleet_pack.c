@@ -1,6 +1,7 @@
 #include "fleet/fleet_pack.h"
 
 #include "common/sha256.h"
+#include "common/utf8.h"
 #include "common/zip_store.h"
 #include "output/json.h"
 #include "platform/time.h"
@@ -70,12 +71,11 @@ static int wt_fleet_has_json_ext(const wchar_t *name)
 
 static WT_Result wt_fleet_wide_to_utf8(const wchar_t *ws, char *out, size_t out_cap)
 {
-    int n;
     if (ws == NULL || out == NULL || out_cap == 0) {
         return WT_ERR_INVALID_ARGUMENT;
     }
-    n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, out, (int)out_cap, NULL, NULL);
-    if (n <= 0) {
+    if (!wt_utf8_from_wide(ws, out, out_cap)) {
+        /* Truncation or conversion failure — filenames must fit the slot. */
         return WT_ERR_WIN32;
     }
     return WT_OK;

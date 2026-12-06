@@ -161,7 +161,7 @@ safely and explains what to do.
 | Command | When access is denied |
 | --- | --- |
 | `wintune scan` / `wintune doctor` / `wintune report` | Continue normally; boot section omitted (`"boot": { "available": false }` in JSON) |
-| `wintune boot analyze` | Exit non-zero; prints the standard admin-required message |
+| `wintune boot analyze` | Exit non-zero; prints the admin-required message plus the exact retry command and optional `scan --via-service` path |
 | `wintune boot trace` | Exit non-zero; ETW session start requires elevation on most systems |
 | `wintune boot arm` / `disarm` | Exit non-zero; HKLM Autologger requires elevation |
 | `wintune boot status` | Read-only; works without admin when possible |

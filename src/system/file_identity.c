@@ -7,7 +7,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* Small process-lifetime cache so services/top do not re-verify the same path. */
+/* Process-lifetime cache so services/top do not re-verify the same path.
+ * Heap-allocated on first use to avoid ~400 KB of static BSS on short CLI
+ * one-shots that never resolve identity. */
 #define WT_IDENTITY_CACHE_MAX 256
 
 typedef struct WT_IdentityCacheEntry {
@@ -16,8 +18,18 @@ typedef struct WT_IdentityCacheEntry {
     int used;
 } WT_IdentityCacheEntry;
 
-static WT_IdentityCacheEntry g_identity_cache[WT_IDENTITY_CACHE_MAX];
+static WT_IdentityCacheEntry *g_identity_cache = NULL;
 static size_t g_identity_cache_count = 0;
+
+static int wt_identity_cache_ensure(void)
+{
+    if (g_identity_cache != NULL) {
+        return 1;
+    }
+    g_identity_cache = (WT_IdentityCacheEntry *)calloc(
+        WT_IDENTITY_CACHE_MAX, sizeof(WT_IdentityCacheEntry));
+    return g_identity_cache != NULL;
+}
 
 const char *wt_signature_status_name(WT_SignatureStatus status)
 {
@@ -98,7 +110,12 @@ static void wt_identity_clear(WT_FileIdentity *out)
 
 static int wt_cache_lookup(const wchar_t *path, WT_FileIdentity *out)
 {
-    for (size_t i = 0; i < g_identity_cache_count; ++i) {
+    size_t i;
+
+    if (g_identity_cache == NULL) {
+        return 0;
+    }
+    for (i = 0; i < g_identity_cache_count; ++i) {
         if (g_identity_cache[i].used &&
             _wcsicmp(g_identity_cache[i].path, path) == 0) {
             *out = g_identity_cache[i].identity;
@@ -110,10 +127,15 @@ static int wt_cache_lookup(const wchar_t *path, WT_FileIdentity *out)
 
 static void wt_cache_store(const wchar_t *path, const WT_FileIdentity *id)
 {
+    WT_IdentityCacheEntry *e;
+
+    if (!wt_identity_cache_ensure()) {
+        return;
+    }
     if (g_identity_cache_count >= WT_IDENTITY_CACHE_MAX) {
         return;
     }
-    WT_IdentityCacheEntry *e = &g_identity_cache[g_identity_cache_count++];
+    e = &g_identity_cache[g_identity_cache_count++];
     e->used = 1;
     StringCchCopyW(e->path, MAX_PATH, path);
     e->identity = *id;

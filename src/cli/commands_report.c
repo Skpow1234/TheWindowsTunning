@@ -1,5 +1,6 @@
 #include "cli/commands_report.h"
 #include "cli/cli.h"
+#include "cli/cli_output.h"
 #include "core/scan.h"
 #include "core/recommendations.h"
 #include "output/text_report.h"
@@ -29,25 +30,12 @@ static int wt_report_use_json(const WT_CliOptions *opts)
     return wt_cli_is_json_mode(opts);
 }
 
-static FILE *wt_report_open_output(const WT_CliOptions *opts, FILE **opened)
-{
-    *opened = NULL;
-    if (opts != NULL && opts->output_path != NULL) {
-        FILE *f = NULL;
-        if (_wfopen_s(&f, opts->output_path, L"wb") != 0 || f == NULL) {
-            fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                     opts->output_path);
-            return NULL;
-        }
-        *opened = f;
-        return f;
-    }
-    return stdout;
-}
-
 int wt_cmd_report(const WT_CliOptions *opts)
 {
     int json_mode = wt_report_use_json(opts);
+    WT_CliOutput sink;
+    FILE *out;
+
     if (json_mode < 0) {
         return 2;
     }
@@ -64,8 +52,6 @@ int wt_cmd_report(const WT_CliOptions *opts)
     WT_ScanReport *report = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
     WT_RecommendationList *recs;
     WT_Result r;
-    FILE *opened = NULL;
-    FILE *out;
 
     if (report == NULL) {
         fprintf(stderr, "wintune: out of memory\n");
@@ -86,7 +72,7 @@ int wt_cmd_report(const WT_CliOptions *opts)
     }
     wt_generate_recommendations(report, recs);
 
-    out = wt_report_open_output(opts, &opened);
+    out = wt_cli_output_begin(&sink, opts != NULL ? opts->output_path : NULL);
     if (out == NULL) {
         free(recs);
         free(report);
@@ -99,12 +85,14 @@ int wt_cmd_report(const WT_CliOptions *opts)
         wt_print_performance_report_text(out, report, recs);
     }
 
-    if (opened != NULL && opts->output_path != NULL &&
+    if (wt_cli_output_end(&sink, 1) != WT_OK) {
+        free(recs);
+        free(report);
+        return 1;
+    }
+    if (opts != NULL && opts->output_path != NULL &&
             !wt_cli_is_json_mode(opts)) {
         fwprintf(stderr, L"wintune: report written to '%ls'\n", opts->output_path);
-    }
-    if (opened != NULL) {
-        fclose(opened);
     }
 
     free(recs);

@@ -5,6 +5,7 @@
 # CMake build output (build/, build-lint/, build-ci-test/, etc.)
 build/
 build-*/
+build_*/
 dist/
 out/
 cmake-build-*/

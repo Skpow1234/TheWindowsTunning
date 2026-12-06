@@ -139,27 +139,6 @@ static void wt_print_version(void)
     printf("Arch: %s\n", arch);
 }
 
-/* Recognized commands that are defined but not yet implemented in this phase. */
-static int wt_command_is_known(const wchar_t *cmd)
-{
-    static const wchar_t *known[] = {
-        L"scan", L"top", L"tui", L"startup", L"tasks", L"updates", L"blockers",
-        L"storage", L"reliability", L"memory", L"maintenance", L"apps",
-        L"boot", L"service",
-        L"services",
-        L"power",
-        L"recommend", L"apply", L"report", L"doctor", L"tray", L"rollback",
-        L"fleet"
-    };
-    const size_t known_count = sizeof(known) / sizeof(known[0]);
-    for (size_t i = 0; i < known_count; ++i) {
-        if (wcscmp(cmd, known[i]) == 0) {
-            return 1;
-        }
-    }
-    return 0;
-}
-
 static void wt_apply_log_level(const WT_CliOptions *opts)
 {
     if (opts->debug) {
@@ -347,13 +326,6 @@ int wt_cli_run(int argc, wchar_t **argv)
             rc = wt_cli_exit_from_result(&opts, tr, L"tui",
                                          "TUI could not start.");
         }
-    } else if (wt_command_is_known(command)) {
-        fwprintf(stderr,
-                 L"wintune: '%ls' is recognized but not implemented yet "
-                 L"(planned for a later phase).\n"
-                 L"Run 'wintune help' to see available commands.\n",
-                 command);
-        rc = WT_EXIT_NOT_IMPLEMENTED;
     } else {
         fwprintf(stderr, L"wintune: unknown command '%ls'\n", command);
         fprintf(stderr, "Run 'wintune help' to see available commands.\n");

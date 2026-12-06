@@ -8,6 +8,7 @@
 #include "platform/service_client.h"
 #include "platform/service_ipc.h"
 #include "cli/cli.h"
+#include "cli/cli_output.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -57,30 +58,27 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
             return 1;
         }
 
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0 ||
-                    opened == NULL) {
-                fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                         opts->output_path);
-                return 1;
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        int text_format;
+        WT_Result r;
+        if (out == NULL) {
+            return 1;
         }
 
-        int text_format = !wt_cli_is_json_mode(opts);
-        WT_Result r = wt_service_client_scan(
+        text_format = !wt_cli_is_json_mode(opts);
+        r = wt_service_client_scan(
             1, opts->interval_ms > 0 ? opts->interval_ms : 0, text_format, out);
-        if (opened != NULL) {
-            fclose(opened);
-        }
         if (r != WT_OK) {
+            (void)wt_cli_output_end(&sink, 0);
             if (r == WT_ERR_ACCESS_DENIED) {
                 wt_service_ipc_print_access_denied(stderr);
             }
             fprintf(stderr, "wintune: %s\n",
                     wt_service_client_ipc_error_message(r));
+            return 1;
+        }
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
             return 1;
         }
         return 0;
@@ -132,10 +130,22 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
     plan_only = (opts != NULL && opts->plan);
 
     if (opts != NULL && opts->json) {
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        if (out == NULL) {
+            free(recs);
+            free(report);
+            return 1;
+        }
         if (plan_only) {
-            wt_doctor_plan_print_json(stdout, &plan);
+            wt_doctor_plan_print_json(out, &plan);
         } else {
-            wt_print_scan_report_json(report, recs, stdout);
+            wt_print_scan_report_json(report, recs, out);
+        }
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(recs);
+            free(report);
+            return 1;
         }
         free(recs);
         free(report);

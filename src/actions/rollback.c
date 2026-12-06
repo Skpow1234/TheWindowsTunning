@@ -4,26 +4,14 @@
 #include "system/power.h"
 #include "system/tasks.h"
 #include "common/log.h"
+#include "common/utf8.h"
 
 #include <windows.h>
 #include <strsafe.h>
 #include <stdlib.h>
 #include <string.h>
 
-/* ---- small UTF-8 / JSON helpers ----------------------------------------- */
-
-static void wt_wide_to_utf8(const wchar_t *w, char *out, size_t cap)
-{
-    if (cap == 0) {
-        return;
-    }
-    out[0] = '\0';
-    if (w == NULL) {
-        return;
-    }
-    WideCharToMultiByte(CP_UTF8, 0, w, -1, out, (int)cap, NULL, NULL);
-    out[cap - 1] = '\0';
-}
+/* ---- small JSON helpers ------------------------------------------------- */
 
 static void wt_json_write_escaped(FILE *f, const char *s)
 {
@@ -48,11 +36,11 @@ static void wt_json_write_escaped(FILE *f, const char *s)
 static void wt_json_field_w(FILE *f, const char *key, const wchar_t *val,
                             int trailing_comma)
 {
-    char utf8[1024];
-    wt_wide_to_utf8(val, utf8, sizeof(utf8));
+    char *utf8 = wt_utf8_dup_wide(val);
     fprintf(f, "  \"%s\": \"", key);
-    wt_json_write_escaped(f, utf8);
+    wt_json_write_escaped(f, utf8 != NULL ? utf8 : "");
     fputs(trailing_comma ? "\",\n" : "\"\n", f);
+    free(utf8);
 }
 
 /* Extracts a JSON string value for `key` from an ASCII/UTF-8 buffer. Only

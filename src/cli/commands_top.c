@@ -1,6 +1,7 @@
 #include "cli/commands_top.h"
 #include "cli/cli.h"
 #include "cli/cli_exit.h"
+#include "cli/cli_output.h"
 #include "cli/exit_codes.h"
 #include "metrics/process.h"
 #include "output/table.h"
@@ -197,60 +198,61 @@ static int wt_top_ndjson_stream(const WT_CliOptions *opts, size_t limit,
 
     wt_cli_configure_json_output(opts);
 
-    FILE *out = stdout;
-    FILE *opened = NULL;
-    if (opts != NULL && opts->output_path != NULL) {
-        if (_wfopen_s(&opened, opts->output_path, L"wb") != 0 || opened == NULL) {
+    {
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(
+            &sink, opts != NULL ? opts->output_path : NULL);
+        unsigned int elapsed = 0;
+        if (out == NULL) {
             free(buffer);
             return wt_cli_exit_from_result(opts, WT_ERR_WIN32, L"top",
                                            "Could not open output file.");
         }
-        out = opened;
-    }
 
-    unsigned int elapsed = 0;
-    for (;;) {
-        size_t shown = 0;
-        WT_ShortLivedProcess short_lived[WT_MAX_SHORT_LIVED];
-        size_t short_count = 0;
-        WT_ProcessPageInfo page_info;
-        ZeroMemory(&page_info, sizeof(page_info));
-        WT_Result r;
-        if (paged) {
-            r = wt_top_page_snapshot(buffer, page_size, page, sort, sample_ms,
-                                     include_network, &shown, &page_info);
-        } else {
-            r = wt_top_snapshot(buffer, limit, sort, sample_ms, include_network,
-                                &shown, short_lived, &short_count);
-        }
-        if (r != WT_OK) {
-            free(buffer);
-            if (opened != NULL) {
-                fclose(opened);
+        for (;;) {
+            size_t shown = 0;
+            WT_ShortLivedProcess short_lived[WT_MAX_SHORT_LIVED];
+            size_t short_count = 0;
+            WT_ProcessPageInfo page_info;
+            ZeroMemory(&page_info, sizeof(page_info));
+            WT_Result r;
+            if (paged) {
+                r = wt_top_page_snapshot(buffer, page_size, page, sort, sample_ms,
+                                         include_network, &shown, &page_info);
+            } else {
+                r = wt_top_snapshot(buffer, limit, sort, sample_ms, include_network,
+                                    &shown, short_lived, &short_count);
             }
-            return wt_cli_exit_from_result(opts, r, L"top",
-                                           "Could not enumerate processes.");
+            if (r != WT_OK) {
+                (void)wt_cli_output_end(&sink, 0);
+                free(buffer);
+                return wt_cli_exit_from_result(opts, r, L"top",
+                                               "Could not enumerate processes.");
+            }
+
+            if (paged) {
+                wt_print_processes_page_json(buffer, shown, &page_info, out);
+            } else {
+                wt_print_processes_json(buffer, shown, short_lived, short_count,
+                                       out);
+            }
+            fflush(out);
+
+            if (duration_ms == 0) {
+                break;
+            }
+            elapsed += interval_ms;
+            if (elapsed >= duration_ms) {
+                break;
+            }
+            Sleep(interval_ms);
         }
 
-        if (paged) {
-            wt_print_processes_page_json(buffer, shown, &page_info, out);
-        } else {
-            wt_print_processes_json(buffer, shown, short_lived, short_count, out);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(buffer);
+            return wt_cli_exit_from_result(opts, WT_ERR_WIN32, L"top",
+                                           "Could not write output file.");
         }
-        fflush(out);
-
-        if (duration_ms == 0) {
-            break;
-        }
-        elapsed += interval_ms;
-        if (elapsed >= duration_ms) {
-            break;
-        }
-        Sleep(interval_ms);
-    }
-
-    if (opened != NULL) {
-        fclose(opened);
     }
     free(buffer);
     return WT_EXIT_OK;
@@ -388,15 +390,13 @@ int wt_cmd_top(const WT_CliOptions *opts)
     }
 
     if (json) {
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts != NULL && opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0 || opened == NULL) {
-                free(buffer);
-                return wt_cli_exit_from_result(opts, WT_ERR_WIN32, L"top",
-                                               "Could not open output file.");
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(
+            &sink, opts != NULL ? opts->output_path : NULL);
+        if (out == NULL) {
+            free(buffer);
+            return wt_cli_exit_from_result(opts, WT_ERR_WIN32, L"top",
+                                           "Could not open output file.");
         }
         wt_cli_configure_json_output(opts);
         if (paged) {
@@ -404,8 +404,10 @@ int wt_cmd_top(const WT_CliOptions *opts)
         } else {
             wt_print_processes_json(buffer, shown, short_lived, short_count, out);
         }
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(buffer);
+            return wt_cli_exit_from_result(opts, WT_ERR_WIN32, L"top",
+                                           "Could not write output file.");
         }
     } else {
         if (paged) {

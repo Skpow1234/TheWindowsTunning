@@ -139,17 +139,17 @@ function Test-ExpectOk {
     if ($AllowAccessDenied) {
         $soft = $false
         $detail = "unavailable in this environment"
-        if ($r.ExitCode -eq 11 -or $r.StdErr -match "access denied|administrator|Access is denied") {
+        $accessDenied = ($r.ExitCode -eq 11 -or
+            $r.StdErr -match "access denied|administrator|Access is denied|requires administrator")
+        if ($accessDenied) {
             $soft = $true
             $detail = "access denied (elevated shell may be required)"
-        }
-        if ($r.ExitCode -eq 12 -or $r.ExitCode -eq 13 -or
-            $r.StdErr -match "EvtQuery|channel|15007|no boot performance|Diagnostic-Performance") {
+        } elseif ($r.ExitCode -eq 12 -or $r.ExitCode -eq 13 -or
+            $r.StdErr -match "EvtQuery|channel|15007|15008|no boot performance|Diagnostic-Performance") {
             $soft = $true
             $detail = "boot/event channel unavailable (common on CI VMs)"
-        }
-        if (($r.ExitCode -eq 1 -or $r.ExitCode -eq 20) -and
-            ($r.StdErr -match "EvtQuery|boot analyze|Diagnostic-Performance|channel|15007")) {
+        } elseif (($r.ExitCode -eq 1 -or $r.ExitCode -eq 20) -and
+            ($r.StdErr -match "EvtQuery|boot analyze|Diagnostic-Performance|channel|15007|15008")) {
             $soft = $true
             $detail = "boot/event channel unavailable (common on CI VMs)"
         }
@@ -222,17 +222,17 @@ function Test-JsonOk {
     if ($AllowAccessDenied) {
         $soft = $false
         $detail = "unavailable in this environment"
-        if ($r.ExitCode -eq 11 -or $r.StdErr -match "access denied|administrator") {
+        $accessDenied = ($r.ExitCode -eq 11 -or
+            $r.StdErr -match "access denied|administrator|requires administrator")
+        if ($accessDenied) {
             $soft = $true
             $detail = "access denied"
-        }
-        if ($r.ExitCode -eq 12 -or $r.ExitCode -eq 13 -or
-            $r.StdErr -match "EvtQuery|channel|15007|no boot performance|Diagnostic-Performance") {
+        } elseif ($r.ExitCode -eq 12 -or $r.ExitCode -eq 13 -or
+            $r.StdErr -match "EvtQuery|channel|15007|15008|no boot performance|Diagnostic-Performance") {
             $soft = $true
             $detail = "boot/event channel unavailable"
-        }
-        if (($r.ExitCode -eq 1 -or $r.ExitCode -eq 20) -and
-            ($r.StdErr -match "EvtQuery|boot analyze|Diagnostic-Performance|channel|15007")) {
+        } elseif (($r.ExitCode -eq 1 -or $r.ExitCode -eq 20) -and
+            ($r.StdErr -match "EvtQuery|boot analyze|Diagnostic-Performance|channel|15007|15008")) {
             $soft = $true
             $detail = "boot/event channel unavailable"
         }

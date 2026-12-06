@@ -7,6 +7,7 @@
 #include "platform/service_ipc.h"
 #include "cli/cli.h"
 #include "cli/cli_exit.h"
+#include "cli/cli_output.h"
 #include "cli/exit_codes.h"
 
 #include <stdio.h>
@@ -25,30 +26,31 @@ int wt_cmd_scan(const WT_CliOptions *opts)
                 wt_service_client_ipc_error_message(pr));
         }
 
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0 ||
-                    opened == NULL) {
-                return wt_cli_exit_from_result(
-                    opts, WT_ERR_WIN32, L"scan",
-                    "Could not open output file.");
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        int text_format;
+        WT_Result r;
+        if (out == NULL) {
+            return wt_cli_exit_from_result(
+                opts, WT_ERR_WIN32, L"scan",
+                "Could not open output file.");
         }
 
-        int text_format = !wt_cli_is_json_mode(opts);
-        WT_Result r = wt_service_client_scan(
+        text_format = !wt_cli_is_json_mode(opts);
+        r = wt_service_client_scan(
             0, opts->interval_ms > 0 ? opts->interval_ms : 0, text_format, out);
-        if (opened != NULL) {
-            fclose(opened);
-        }
         if (r != WT_OK) {
+            (void)wt_cli_output_end(&sink, 0);
             if (r == WT_ERR_ACCESS_DENIED) {
                 wt_service_ipc_print_access_denied(stderr);
             }
             return wt_cli_exit_from_result(
                 opts, r, L"scan", wt_service_client_ipc_error_message(r));
+        }
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return wt_cli_exit_from_result(
+                opts, WT_ERR_WIN32, L"scan",
+                "Could not write output file.");
         }
         return WT_EXIT_OK;
     }
@@ -94,25 +96,26 @@ int wt_cmd_scan(const WT_CliOptions *opts)
     recs_ptr = want_recs ? recs : NULL;
 
     if (opts != NULL && opts->json) {
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0
-                    || opened == NULL) {
-                free(recs);
-                free(report);
-                return wt_cli_exit_from_result(
-                    opts, WT_ERR_WIN32, L"scan",
-                    "Could not open output file.");
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(
+            &sink, opts->output_path);
+        if (out == NULL) {
+            free(recs);
+            free(report);
+            return wt_cli_exit_from_result(
+                opts, WT_ERR_WIN32, L"scan",
+                "Could not open output file.");
         }
 
         wt_cli_configure_json_output(opts);
         wt_print_scan_report_json(report, recs_ptr, out);
 
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(recs);
+            free(report);
+            return wt_cli_exit_from_result(
+                opts, WT_ERR_WIN32, L"scan",
+                "Could not write output file.");
         }
         free(recs);
         free(report);

@@ -39,6 +39,7 @@ add_executable(wintune
     src/common/error.c
     src/common/log.c
     src/common/units.c
+    src/common/utf8.c
 
     # platform
     src/platform/console.c
@@ -127,6 +128,7 @@ add_executable(wintune
     src/cli/cli_exit.c
     src/cli/cli_help.c
     src/cli/cli_launcher.c
+    src/cli/cli_output.c
     src/cli/exit_codes.c
     src/cli/commands_scan.c
     src/cli/commands_top.c

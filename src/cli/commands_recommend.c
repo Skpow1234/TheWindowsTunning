@@ -1,4 +1,5 @@
 #include "cli/commands_recommend.h"
+#include "cli/cli_output.h"
 #include "core/scan.h"
 #include "core/recommendations.h"
 #include "system/updates.h"
@@ -51,25 +52,21 @@ int wt_cmd_recommend(const WT_CliOptions *opts)
     wt_generate_recommendations(report, recs);
 
     if (opts != NULL && opts->json) {
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0
-                    || opened == NULL) {
-                free(recs);
-                free(report);
-                fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                         opts->output_path);
-                return 1;
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        if (out == NULL) {
+            free(recs);
+            free(report);
+            return 1;
         }
 
         wt_cli_configure_json_output(opts);
         wt_print_recommendations_json(recs, out);
 
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(recs);
+            free(report);
+            return 1;
         }
         free(recs);
         free(report);

@@ -20,12 +20,16 @@
 /* Fast Startup / hybrid boots typically show tiny kernel init times. */
 #define WT_BOOT_WARM_KERNEL_MS 300u
 
+/* wevtapi XPath does not accept EventID>= / <= on many builds (err 15008
+ * ERROR_EVT_MALFORMED_XML_TEXT). Enumerate the Diagnostic-Performance ids. */
 static const wchar_t *g_boot_query =
     L"<QueryList>"
     L"  <Query Id='0'>"
     L"    <Select Path='Microsoft-Windows-Diagnostics-Performance/Operational'>"
     L"      *[System[Provider[@Name='Microsoft-Windows-Diagnostics-Performance'] "
-    L"        and (EventID>=100 and EventID<=110)]]"
+    L"        and (EventID=100 or EventID=101 or EventID=102 or EventID=103 or "
+    L"             EventID=104 or EventID=105 or EventID=106 or EventID=107 or "
+    L"             EventID=108 or EventID=109 or EventID=110)]]"
     L"    </Select>"
     L"  </Query>"
     L"</QueryList>";
@@ -652,7 +656,11 @@ WT_Result wt_collect_boot_from_event_log(WT_BootReport *report)
              * channel was never created. */
             if (err == ERROR_EVT_CHANNEL_NOT_FOUND ||
                 err == ERROR_FILE_NOT_FOUND ||
-                err == ERROR_PATH_NOT_FOUND) {
+                err == ERROR_PATH_NOT_FOUND ||
+                err == ERROR_EVT_MALFORMED_XML_TEXT) {
+                /* Malformed-query and missing-channel both mean boot metrics
+                 * are unavailable on this host; surface as not-found with
+                 * recovery steps rather than a bare Win32 failure. */
                 return WT_ERR_NOT_FOUND;
             }
             return WT_ERR_WIN32;

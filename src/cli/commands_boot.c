@@ -1,5 +1,6 @@
 #include "cli/commands_boot.h"
 #include "cli/cli_exit.h"
+#include "cli/cli_output.h"
 #include "cli/exit_codes.h"
 #include "system/boot.h"
 #include "system/privilege.h"
@@ -13,20 +14,26 @@
 #include <windows.h>
 #include <strsafe.h>
 
-static FILE *wt_open_output(const WT_CliOptions *opts, FILE **opened)
+static void wt_boot_print_analyze_recovery(WT_Result r)
 {
-    *opened = NULL;
-    if (opts != NULL && opts->output_path != NULL) {
-        FILE *f = NULL;
-        if (_wfopen_s(&f, opts->output_path, L"wb") != 0 || f == NULL) {
-            fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                     opts->output_path);
-            return NULL;
-        }
-        *opened = f;
-        return f;
+    if (r == WT_ERR_ACCESS_DENIED) {
+        fprintf(stderr,
+                "Retry from an elevated shell:\n"
+                "  wintune boot analyze\n"
+                "Optional: install the local service once, then use scan/doctor\n"
+                "with boot metrics via:\n"
+                "  wintune service install\n"
+                "  wintune scan --json --via-service\n");
+        return;
     }
-    return stdout;
+    if (r == WT_ERR_NOT_FOUND) {
+        fprintf(stderr,
+                "Next steps:\n"
+                "  1. Confirm the Diagnostic-Performance log is enabled\n"
+                "  2. Reboot once so Windows records boot metrics, or\n"
+                "  3. Arm a next-boot trace: wintune boot arm\n"
+                "     then reboot and run: wintune boot analyze\n");
+    }
 }
 
 static void wt_print_boot_text(const WT_BootReport *boot)
@@ -202,14 +209,14 @@ static int wt_boot_cmd_trace(const WT_CliOptions *opts)
         StringCchCopyW(boot.trace_path, ARRAYSIZE(boot.trace_path), etl_path);
         (void)wt_boot_analyze_etl(etl_path, &boot);
 
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
         if (out == NULL) {
             return 1;
         }
         wt_print_boot_json(&boot, out);
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return 1;
         }
     } else {
         wprintf(L"Trace saved: %ls\n", etl_path);
@@ -230,15 +237,13 @@ static int wt_boot_cmd_analyze(const WT_CliOptions *opts)
     WT_Result r = wt_collect_boot_report(&boot, etl);
     if (r == WT_ERR_ACCESS_DENIED) {
         wt_print_admin_required_message(stderr);
+        wt_boot_print_analyze_recovery(r);
         return wt_cli_exit_from_result(opts, r, L"boot",
                                        "boot analyze requires administrator privileges");
     }
     if (r == WT_ERR_NOT_FOUND) {
-        fprintf(stderr,
-                "wintune: no boot performance data found.\n"
-                "Ensure the Diagnostic-Performance event log is enabled.\n"
-                "You may need to reboot once so Windows records boot metrics,\n"
-                "or arm a next-boot trace with: wintune boot arm\n");
+        fprintf(stderr, "wintune: no boot performance data found.\n");
+        wt_boot_print_analyze_recovery(r);
         return wt_cli_exit_from_result(
             opts, r, L"boot",
             "Diagnostic-Performance channel or boot events not found");
@@ -246,18 +251,22 @@ static int wt_boot_cmd_analyze(const WT_CliOptions *opts)
     if (r != WT_OK) {
         fprintf(stderr, "wintune: boot analyze failed (%s)\n",
                 wt_result_to_string(r));
+        if (r == WT_ERR_WIN32) {
+            wt_boot_print_analyze_recovery(WT_ERR_NOT_FOUND);
+        }
         return wt_cli_exit_from_result(opts, r, L"boot", NULL);
     }
 
     if (opts != NULL && opts->json) {
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(
+            &sink, opts->output_path);
         if (out == NULL) {
             return 1;
         }
         wt_print_boot_json(&boot, out);
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return 1;
         }
     } else {
         wt_print_boot_text(&boot);
@@ -284,8 +293,8 @@ static int wt_boot_cmd_arm(const WT_CliOptions *opts)
     (void)wt_boot_arm_status(&st);
 
     if (opts != NULL && opts->json) {
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
         if (out == NULL) {
             return 1;
         }
@@ -312,8 +321,8 @@ static int wt_boot_cmd_arm(const WT_CliOptions *opts)
         }
         fprintf(out, "\",\"armed_utc\":\"%s\"}\n",
                 st.armed_utc[0] != '\0' ? st.armed_utc : "");
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return 1;
         }
         return 0;
     }
@@ -347,15 +356,15 @@ static int wt_boot_cmd_disarm(const WT_CliOptions *opts)
     }
 
     if (opts != NULL && opts->json) {
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
         if (out == NULL) {
             return 1;
         }
         fprintf(out, "{\"command\":\"boot disarm\",\"state\":\"idle\","
                      "\"etl_kept\":true}\n");
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return 1;
         }
         return 0;
     }
@@ -377,8 +386,8 @@ static int wt_boot_cmd_status(const WT_CliOptions *opts)
     }
 
     if (opts != NULL && opts->json) {
-        FILE *opened = NULL;
-        FILE *out = wt_open_output(opts, &opened);
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
         char path_u8[MAX_PATH * 3];
         char session_u8[128];
         if (out == NULL) {
@@ -404,8 +413,8 @@ static int wt_boot_cmd_status(const WT_CliOptions *opts)
             fputc(*p, out);
         }
         fprintf(out, "\"}\n");
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            return 1;
         }
         return 0;
     }

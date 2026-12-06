@@ -1,5 +1,6 @@
 #include "cli/commands_services.h"
 #include "cli/cli.h"
+#include "cli/cli_output.h"
 #include "system/services.h"
 #include "system/file_identity.h"
 #include "system/privilege.h"
@@ -166,20 +167,16 @@ int wt_cmd_services(const WT_CliOptions *opts)
     size_t count = wt_filter_services(svcs, total, opts);
 
     if (opts != NULL && opts->json) {
-        FILE *out = stdout;
-        FILE *opened = NULL;
-        if (opts->output_path != NULL) {
-            if (_wfopen_s(&opened, opts->output_path, L"wb") != 0 || opened == NULL) {
-                fwprintf(stderr, L"wintune: could not open output file '%ls'\n",
-                         opts->output_path);
-                free(svcs);
-                return 1;
-            }
-            out = opened;
+        WT_CliOutput sink;
+        FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        if (out == NULL) {
+            free(svcs);
+            return 1;
         }
         wt_print_services_json(svcs, count, out);
-        if (opened != NULL) {
-            fclose(opened);
+        if (wt_cli_output_end(&sink, 1) != WT_OK) {
+            free(svcs);
+            return 1;
         }
     } else {
         wt_print_services_text(svcs, count, total);

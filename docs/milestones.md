@@ -1,7 +1,7 @@
 # WinTune milestones 54–157
 
-Phases 0–81 are done. See [`roadmap.md`](roadmap.md). Phases 82–157 are
-**Planned**.
+Phases 0–81 are done. See [`roadmap.md`](roadmap.md). Phases 82–120 and
+123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
 the full list. Six recommendation ids can be applied, and the rest are
@@ -593,13 +593,13 @@ the command list.
 
 ### Phase 121 — Dead command branch
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Delete the dead "recognized but not implemented" branch or point it at real gaps.
 
 ### Phase 122 — Atomic output files
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Make `--output` atomic: write a temp file, then replace the destination.
 
