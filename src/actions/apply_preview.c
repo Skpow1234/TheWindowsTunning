@@ -472,11 +472,21 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
             return wt_apply_preview_power(spec->power_scheme, out);
         case WT_APPLY_STARTUP_DISABLE:
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
-                StringCchCopyA(out->summary, sizeof(out->summary),
-                               "WT-STARTUP-DISABLE requires a startup entry id.");
+                StringCchPrintfA(out->summary, sizeof(out->summary),
+                                 "%ls requires a startup entry id "
+                                 "(no guessing).",
+                                 req->rec_id);
                 return WT_ERR_INVALID_ARGUMENT;
             }
-            return wt_apply_preview_startup_enabled(req->target_id, 0, out);
+            {
+                WT_Result pr =
+                    wt_apply_preview_startup_enabled(req->target_id, 0, out);
+                if (pr == WT_OK || out->summary[0] != '\0') {
+                    StringCchCopyW(out->rec_id, ARRAYSIZE(out->rec_id),
+                                   req->rec_id);
+                }
+                return pr;
+            }
         case WT_APPLY_STARTUP_DELAY: {
             unsigned long delay = req->delay_seconds;
             if (delay == 0) {

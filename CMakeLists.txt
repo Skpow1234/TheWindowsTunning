@@ -322,6 +322,7 @@ wt_add_unit_test(test_delay_plan
     src/core/impact_score.c
     src/common/error.c
     src/common/log.c
+    src/common/utf8.c
     src/platform/paths.c
     src/platform/time.c
     src/platform/console.c
@@ -411,6 +412,7 @@ wt_add_unit_test(test_apply_preview
     src/core/impact_score.c
     src/common/error.c
     src/common/log.c
+    src/common/utf8.c
     src/platform/paths.c
     src/platform/time.c
     src/platform/console.c

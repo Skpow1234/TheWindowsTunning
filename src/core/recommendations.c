@@ -36,6 +36,23 @@
 #define WT_BOOT_SLOW_MS          60000u
 #define WT_BOOT_APP_SLOW_MS      3000u
 
+static int wt_startup_is_systemish(const WT_StartupEntry *e);
+
+static int wt_wcs_contains_i(const wchar_t *hay, const wchar_t *needle)
+{
+    size_t nlen;
+    if (hay == NULL || needle == NULL || needle[0] == L'\0') {
+        return 0;
+    }
+    nlen = wcslen(needle);
+    for (const wchar_t *p = hay; *p != L'\0'; ++p) {
+        if (_wcsnicmp(p, needle, nlen) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 const char *wt_severity_to_string(WT_Severity severity)
 {
     switch (severity) {
@@ -1305,6 +1322,12 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
 
     for (size_t i = 0; i < b->component_count; ++i) {
         const WT_BootComponent *c = &b->components[i];
+        WT_StartupEntry *entries = NULL;
+        size_t entry_count = 0;
+        size_t best = (size_t)-1;
+        size_t j;
+        WT_Recommendation *r;
+
         if (c->duration_ms < WT_BOOT_APP_SLOW_MS) {
             continue;
         }
@@ -1313,30 +1336,96 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
             continue;
         }
 
-        WT_Recommendation *r = wt_rec_add(out);
+        r = wt_rec_add(out);
         if (r == NULL) {
             break;
         }
         wt_str_set(r->id, sizeof(r->id), "WT-STARTUP-001");
         wt_str_set(r->title, sizeof(r->title),
                    "A startup component had high measured delay");
-        snprintf(r->reason, sizeof(r->reason),
-                 "Windows measured a startup component adding about %lu ms "
-                 "during the last boot/login. %s Review details with "
-                 "'wintune boot analyze' and correlate entries with "
-                 "'wintune startup --measured'.",
-                 c->duration_ms,
-                 c->is_disk_heavy
-                     ? "Disk I/O during startup was reported."
-                     : "");
-        wt_str_set(r->action, sizeof(r->action),
-                   "wintune startup --measured");
         r->severity = (c->duration_ms >= 10000u) ? WT_SEVERITY_MEDIUM
                                                  : WT_SEVERITY_LOW;
         r->risk = WT_RISK_LOW;
         r->confidence_percent = 75;
         wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
                    "Diagnostic-Performance boot component duration");
+
+        /* Phase 84: when the measured component maps to a StartupApproved
+         * entry, route apply through that disable path (target id required). */
+        entries = (WT_StartupEntry *)malloc(sizeof(WT_StartupEntry) *
+                                            WT_MAX_STARTUP_ENTRIES);
+        if (entries != NULL &&
+            wt_collect_startup_entries(entries, WT_MAX_STARTUP_ENTRIES,
+                                       &entry_count) == WT_OK) {
+            wt_startup_apply_measured(entries, entry_count, b);
+            for (j = 0; j < entry_count; ++j) {
+                WT_StartupEntry *e = &entries[j];
+                if (!e->enabled || wt_startup_is_systemish(e)) {
+                    continue;
+                }
+                /* RunOnce cannot use StartupApproved delay/disable. */
+                if (e->source == WT_STARTUP_SRC_HKCU_RUNONCE ||
+                    e->source == WT_STARTUP_SRC_HKLM_RUNONCE) {
+                    continue;
+                }
+                if (!e->measured_available || e->measured_ms != c->duration_ms) {
+                    /* Prefer exact measured match; also accept name overlap. */
+                    int name_hit = 0;
+                    if (e->name[0] != L'\0' && c->name[0] != L'\0') {
+                        if (wt_wcs_contains_i(c->name, e->name) ||
+                            wt_wcs_contains_i(e->name, c->name)) {
+                            name_hit = 1;
+                        }
+                    }
+                    if (!name_hit && e->command[0] != L'\0' &&
+                        wt_wcs_contains_i(e->command, c->name)) {
+                        name_hit = 1;
+                    }
+                    if (!name_hit) {
+                        continue;
+                    }
+                }
+                if (best == (size_t)-1 ||
+                    e->measured_ms > entries[best].measured_ms ||
+                    (e->measured_ms == entries[best].measured_ms &&
+                     e->impact_score > entries[best].impact_score)) {
+                    best = j;
+                }
+            }
+        }
+
+        if (best != (size_t)-1) {
+            const WT_StartupEntry *e = &entries[best];
+            wt_rec_attach_file_identity(r, &e->identity);
+            snprintf(r->reason, sizeof(r->reason),
+                     "Windows measured startup component '%ls' adding about "
+                     "%lu ms during the last boot/login%s. It correlates with "
+                     "startup entry '%ls' (%s). Disabling that entry via "
+                     "StartupApproved is reversible with WinTune rollback.",
+                     c->name, c->duration_ms,
+                     c->is_disk_heavy ? " (disk-heavy)" : "", e->name,
+                     wt_startup_source_name(e->source));
+            snprintf(r->action, sizeof(r->action),
+                     "wintune apply WT-STARTUP-001 \"%ls\"", e->id);
+            r->requires_admin = (wcsstr(e->id, L"HKLM") != NULL) ? 1 : 0;
+            r->rollback_available = 1;
+        } else {
+            snprintf(r->reason, sizeof(r->reason),
+                     "Windows measured a startup component adding about %lu ms "
+                     "during the last boot/login. %s Review with "
+                     "'wintune boot analyze' and 'wintune startup --measured', "
+                     "then apply with an explicit startup id "
+                     "(wintune apply WT-STARTUP-001 <id>).",
+                     c->duration_ms,
+                     c->is_disk_heavy
+                         ? "Disk I/O during startup was reported."
+                         : "");
+            wt_str_set(r->action, sizeof(r->action),
+                       "wintune startup --measured");
+            r->requires_admin = 0;
+            r->rollback_available = 0;
+        }
+        free(entries);
         break; /* one startup recommendation per scan to avoid noise */
     }
 }

@@ -8,6 +8,8 @@
 static const WT_ApplySpec g_apply_specs[] = {
     { L"WT-POWER-001", WT_APPLY_POWER_SCHEME, WT_POWER_HIGH_PERF, 0 },
     { L"WT-POWER-002", WT_APPLY_POWER_SCHEME, WT_POWER_BALANCED, 0 },
+    /* Phase 84: measured startup impact uses the same StartupApproved path. */
+    { L"WT-STARTUP-001", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
     { L"WT-STARTUP-DISABLE", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
     { L"WT-STARTUP-DELAY", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN, 30 },
     { L"WT-TASK-DISABLE", WT_APPLY_TASK_DISABLE, WT_POWER_UNKNOWN, 0 },
@@ -36,7 +38,6 @@ static const wchar_t *g_advisory_ids[] = {
     L"WT-POWER-004",
     L"WT-BOOT-001",
     L"WT-BOOT-002",
-    L"WT-STARTUP-001",
     L"WT-UPDATE-001",
     L"WT-UPDATE-002",
     L"WT-UPDATE-003",
@@ -114,10 +115,11 @@ WT_Result wt_apply_from_request(const WT_ApplyRequest *req)
         case WT_APPLY_STARTUP_DISABLE:
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
                 StringCchPrintfA(msg, msg_cap,
-                                 "'%ls' requires a startup entry id.\n"
-                                 "Usage: wintune apply WT-STARTUP-DISABLE "
-                                 "<startup-id>",
-                                 req->rec_id);
+                                 "'%ls' requires a startup entry id "
+                                 "(no guessing).\n"
+                                 "Usage: wintune apply %ls <startup-id>\n"
+                                 "List ids with: wintune startup",
+                                 req->rec_id, req->rec_id);
                 return WT_ERR_INVALID_ARGUMENT;
             }
             return wt_action_set_startup_enabled(req->target_id, 0,

@@ -66,6 +66,16 @@ int main(void)
     expect_int(wt_apply_preview_from_request(&req, &preview),
                WT_ERR_INVALID_ARGUMENT, "startup disable needs target");
 
+    /* Phase 84: measured startup impact is applyable, still needs a target. */
+    req.rec_id = L"WT-STARTUP-001";
+    req.target_id = NULL;
+    expect_int(wt_apply_preview_from_request(&req, &preview),
+               WT_ERR_INVALID_ARGUMENT, "startup-001 needs target");
+    expect_true(wt_apply_spec_lookup(L"WT-STARTUP-001") != NULL,
+                "startup-001 in apply map");
+    expect_true(!wt_apply_is_advisory_rec_id(L"WT-STARTUP-001"),
+                "startup-001 not advisory");
+
     req.rec_id = L"NOT-A-REAL-ID";
     expect_int(wt_apply_preview_from_request(&req, &preview), WT_ERR_NOT_FOUND,
                "unknown id");

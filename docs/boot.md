@@ -149,7 +149,7 @@ section when data is available (JSON key `"boot"`). Recommendations may include:
 | --- | --- |
 | `WT-BOOT-001` | Last boot slower than 60 s |
 | `WT-BOOT-002` | Windows reported boot degradation |
-| `WT-STARTUP-001` | Measured startup component delay ≥ 3 s |
+| `WT-STARTUP-001` | Measured startup component delay ≥ 3 s; applyable via StartupApproved when correlated to a startup id |
 
 ## Admin requirements
 

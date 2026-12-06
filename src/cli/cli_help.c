@@ -212,8 +212,8 @@ static const WT_CliHelpEntry g_help[] = {
         "Apply one allow-listed recommendation by id (confirm or --yes).",
         "yes",
         "wintune apply <ID> [target] [--yes] [--dry-run] [--json]",
-        "  <ID>                e.g. WT-POWER-001, WT-STARTUP-DISABLE\n"
-        "  target              Required for startup/task applies\n"
+        "  <ID>                e.g. WT-POWER-001, WT-STARTUP-001\n"
+        "  target              Required for startup/task applies (no guessing)\n"
         "  --yes               Confirm without prompt\n"
         "  --dry-run/--preview Preview only\n"
         "  --via-service / --json / --json-errors",

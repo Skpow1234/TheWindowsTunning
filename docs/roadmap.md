@@ -111,8 +111,9 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 79 | Publisher and signature on startup/task findings | Done |
 | 80 | Explain low confidence (sample / boot / access) | Done |
 | 81 | Per-command help (flags / exits / mutate) | Done |
-| 82–83 | Clearer explanations | Planned |
-| 84–97 | Safe apply completion | Planned |
+| 82–83 | Clearer explanations | Done |
+| 84 | Apply startup impact (`WT-STARTUP-001`) | Done |
+| 85–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |
