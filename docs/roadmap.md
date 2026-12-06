@@ -114,7 +114,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 82–83 | Clearer explanations | Done |
 | 84 | Apply startup impact (`WT-STARTUP-001`) | Done |
 | 85 | Apply startup delay (`WT-STARTUP-002`) | Done |
-| 86–97 | Safe apply completion | Planned |
+| 86 | Delay-plan batch confirm | Done |
+| 87–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |
@@ -937,8 +938,9 @@ wintune boot disarm
 
 - `wintune startup delay-plan` — preview staggered delays (base + per-item
   stagger); shows protected Microsoft security items as SKIP.
-- `wintune startup delay-plan apply` — per-item confirmation (or `--yes`);
-  uses existing `startup delay` / `tasks delay` + rollback records.
+- `wintune startup delay-plan apply` — one batch confirmation (or `--yes`);
+  applies via existing `startup delay` / `tasks delay` + per-item rollback
+  (Phase 86: no per-item re-prompt after the batch confirm).
 - `--include-tasks` adds logon/boot third-party tasks; `--seconds N` sets base.
 - Never blind delay-all; never auto-delay Microsoft security / health startups.
 

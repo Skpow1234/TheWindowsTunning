@@ -31,8 +31,9 @@ wintune startup delay-plan apply --include-tasks
 
 `startup --include-tasks` shows logon/boot scheduled tasks below the registry
 and Startup-folder entries. Use `wintune tasks list` for the full table.
-`delay-plan` (Phase 34) builds a staggered delay preview and can apply it
-safely with per-item confirmation.
+`delay-plan` (Phase 34 / 86) builds a staggered delay preview and applies it
+as one confirmed batch — each entry still goes through the existing delay
+path and gets its own rollback record, without a second per-item prompt.
 
 ## Task ids
 

@@ -279,8 +279,9 @@ wintune startup delay-plan apply [--yes] [--seconds 30] [--include-tasks]
 
 `delay-plan` previews staggered delays for high-impact third-party startups
 (and optional logon tasks). Microsoft security / health items are listed as
-SKIP and never auto-delayed. Apply confirms per item (or use `--yes`); each
-change writes a rollback record.
+SKIP and never auto-delayed. Apply uses **one batch confirmation** (or
+`--yes`), then delays each recommended entry one at a time with its own
+rollback record — no per-item re-prompt.
 
 Microsoft and security startup items are not disabled by default.
 

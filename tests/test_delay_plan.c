@@ -39,6 +39,9 @@ int main(void)
 
     {
         WT_DelayPlan plan;
+        char msg[256];
+        WT_Result r;
+
         wt_delay_plan_init(&plan);
         plan.base_seconds = 30;
         plan.stagger_seconds = 15;
@@ -58,6 +61,33 @@ int main(void)
         expect_true(strcmp(wt_delay_plan_kind_name(WT_DELAY_KIND_TASK),
                            "task") == 0,
                     "kind task");
+
+        /* Phase 86: empty recommended set is a no-op (no confirm needed). */
+        plan.recommended_count = 0;
+        msg[0] = '\0';
+        r = wt_delay_plan_apply(&plan, 1, msg, sizeof(msg));
+        expect_true(r == WT_OK, "empty plan apply ok");
+        expect_true(strstr(msg, "Nothing to apply") != NULL,
+                    "empty plan message");
+
+        /* Phase 86: --yes batch with missing ids still walks one-by-one
+         * without interactive re-prompt (returns failure summary). */
+        memset(&plan, 0, sizeof(plan));
+        wt_delay_plan_init(&plan);
+        plan.base_seconds = 30;
+        plan.stagger_seconds = 15;
+        plan.recommended_count = 1;
+        plan.count = 1;
+        plan.items[0].recommended = 1;
+        plan.items[0].delay_seconds = 30;
+        plan.items[0].kind = WT_DELAY_KIND_STARTUP;
+        wcscpy_s(plan.items[0].id, 280, L"HKCU\\Run:__wintune_phase86_missing__");
+        wcscpy_s(plan.items[0].name, 128, L"__wintune_phase86_missing__");
+        msg[0] = '\0';
+        r = wt_delay_plan_apply(&plan, 1, msg, sizeof(msg));
+        expect_true(r != WT_OK, "missing id batch fails");
+        expect_true(strstr(msg, "0 applied") != NULL, "batch summary");
+        expect_true(strstr(msg, "1 failed") != NULL, "one failed item");
     }
 
     if (g_failed) {

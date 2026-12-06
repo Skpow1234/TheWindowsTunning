@@ -92,7 +92,7 @@ static const WT_CliHelpEntry g_help[] = {
         "wintune startup disable|enable|delay <id> [--seconds N] [--yes]",
         "  --measured / --include-services / --include-tasks / --json\n"
         "  disable|enable|delay <id>   Mutating (confirm / --yes / --dry-run)\n"
-        "  delay-plan [apply]          Staggered delay preview or apply",
+        "  delay-plan [apply]          Staggered preview; apply = one batch confirm",
         "0 ok; 2 usage; 10 cancelled; 11 access_denied; 12 not_found; 20 error\n"
         "List/measured: read-only. disable/enable/delay/delay-plan apply: mutate."
     },

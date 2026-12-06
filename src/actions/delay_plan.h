@@ -52,8 +52,9 @@ WT_Result wt_delay_plan_build(WT_DelayPlan *plan,
                               unsigned long base_seconds,
                               int include_tasks);
 
-/* Apply recommended items. Per-item confirm unless assume_yes.
- * Writes rollback records via existing delay actions. */
+/* Apply recommended items as one confirmed batch (Phase 86).
+ * One confirm (or --yes) covers the set; each entry still runs through
+ * the existing per-item delay + rollback path without re-prompting. */
 WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
                               int assume_yes,
                               char *msg,

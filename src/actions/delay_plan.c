@@ -334,6 +334,7 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
     size_t skipped = 0;
     size_t failed = 0;
     char line[384];
+    int batch_confirmed = assume_yes ? 1 : 0;
 
     if (msg != NULL && msg_cap > 0) {
         msg[0] = '\0';
@@ -347,16 +348,19 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
         return WT_OK;
     }
 
-    if (!assume_yes) {
-        char prompt[256];
+    /* Phase 86: one batch confirm covers every recommended item. */
+    if (!batch_confirmed) {
+        char prompt[288];
         StringCchPrintfA(prompt, sizeof(prompt),
-                         "Apply staggered delay plan to %zu item(s)? "
-                         "(each item will still ask for confirmation)",
-                         plan->recommended_count);
+                         "Apply staggered delay plan to %zu item(s) "
+                         "(base %lu s, +%lu s stagger each)?",
+                         plan->recommended_count, plan->base_seconds,
+                         plan->stagger_seconds);
         if (!wt_action_confirm(prompt, 0)) {
             StringCchCopyA(msg, msg_cap, "Cancelled. No delays applied.");
             return WT_ERR_CANCELLED;
         }
+        batch_confirmed = 1;
     }
 
     for (size_t i = 0; i < plan->count; ++i) {
@@ -373,13 +377,14 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
         }
 
         item_msg[0] = '\0';
+        /* Still one entry at a time (rollback per item), but no re-prompt. */
         if (it->kind == WT_DELAY_KIND_STARTUP) {
             r = wt_action_set_startup_delay(it->id, it->delay_seconds,
-                                            assume_yes ? 1 : 0, item_msg,
+                                            batch_confirmed, item_msg,
                                             sizeof(item_msg));
         } else {
             r = wt_action_set_task_delay(it->id, it->delay_seconds,
-                                         assume_yes ? 1 : 0, item_msg,
+                                         batch_confirmed, item_msg,
                                          sizeof(item_msg));
         }
 
