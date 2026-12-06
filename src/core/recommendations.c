@@ -102,11 +102,21 @@ static void wt_check_power(const WT_ScanReport *rep, WT_RecommendationList *out)
         wt_str_set(r->id, sizeof(r->id), "WT-POWER-001");
         wt_str_set(r->title, sizeof(r->title),
                    "Use a higher-performance power plan while plugged in");
-        snprintf(r->reason, sizeof(r->reason),
-                 "On AC power with the '%s' plan. While plugged in, the "
-                 "High performance plan can improve responsiveness for "
-                 "compiling, gaming, or other heavy workloads.",
-                 wt_power_scheme_name(p->scheme));
+        if (p->processor_max_pct_ac >= 0) {
+            snprintf(r->reason, sizeof(r->reason),
+                     "On AC power with the '%s' plan (processor maximum "
+                     "state %d%%). While plugged in, the High performance "
+                     "plan can improve responsiveness for compiling, gaming, "
+                     "or other heavy workloads.",
+                     wt_power_scheme_name(p->scheme), p->processor_max_pct_ac);
+        } else {
+            snprintf(r->reason, sizeof(r->reason),
+                     "On AC power with the '%s' plan (not High performance or "
+                     "Ultimate). While plugged in, the High performance plan "
+                     "can improve responsiveness for compiling, gaming, or "
+                     "other heavy workloads.",
+                     wt_power_scheme_name(p->scheme));
+        }
         wt_str_set(r->action, sizeof(r->action), "wintune apply WT-POWER-001");
         r->severity = (p->scheme == WT_POWER_POWER_SAVER)
                           ? WT_SEVERITY_MEDIUM : WT_SEVERITY_LOW;
@@ -121,10 +131,19 @@ static void wt_check_power(const WT_ScanReport *rep, WT_RecommendationList *out)
         wt_str_set(r->id, sizeof(r->id), "WT-POWER-002");
         wt_str_set(r->title, sizeof(r->title),
                    "Consider a balanced power plan on battery");
-        snprintf(r->reason, sizeof(r->reason),
-                 "Running on battery with the '%s' plan. A Balanced plan can "
-                 "extend battery life with little impact on everyday tasks.",
-                 wt_power_scheme_name(p->scheme));
+        if (p->battery_percent >= 0) {
+            snprintf(r->reason, sizeof(r->reason),
+                     "Running on battery at %d%% with the '%s' plan. A "
+                     "Balanced plan can extend battery life with little "
+                     "impact on everyday tasks.",
+                     p->battery_percent, wt_power_scheme_name(p->scheme));
+        } else {
+            snprintf(r->reason, sizeof(r->reason),
+                     "Running on battery with the '%s' plan. A Balanced plan "
+                     "can extend battery life with little impact on everyday "
+                     "tasks.",
+                     wt_power_scheme_name(p->scheme));
+        }
         wt_str_set(r->action, sizeof(r->action), "wintune apply WT-POWER-002");
         r->severity = WT_SEVERITY_LOW;
         r->risk = WT_RISK_LOW;
@@ -268,9 +287,12 @@ static void wt_check_memory_commit(const WT_ScanReport *rep,
     wt_str_set(r->title, sizeof(r->title), "Commit charge is high");
     snprintf(r->reason, sizeof(r->reason),
              "System commit charge is %.1f%% of the commit limit "
-             "(peak was also tracked). High commit means Windows may page "
-             "heavily; this is not fixed by \"RAM cleaners\".",
-             commit_pct);
+             "(%llu / %llu bytes; peak %llu). High commit means Windows may "
+             "page heavily; this is not fixed by \"RAM cleaners\".",
+             commit_pct,
+             (unsigned long long)rep->memory.commit_total_bytes,
+             (unsigned long long)rep->memory.commit_limit_bytes,
+             (unsigned long long)rep->memory.commit_peak_bytes);
     wt_str_set(r->action, sizeof(r->action),
                "Close or delay commit-heavy apps; review 'wintune memory' and "
                "'wintune top'. Never empty working sets as an optimization.");
@@ -320,11 +342,20 @@ static void wt_check_memory_hard_faults(const WT_ScanReport *rep,
     }
     wt_str_set(r->id, sizeof(r->id), "WT-MEMORY-003");
     wt_str_set(r->title, sizeof(r->title), "High hard-fault (paging) rate");
-    snprintf(r->reason, sizeof(r->reason),
-             "Memory Pages Input/sec is about %.0f. Sustained hard faults mean "
-             "the disk is serving page traffic, which feels like system "
-             "slowness.",
-             m.hard_faults_per_sec);
+    if (m.commit_ok) {
+        snprintf(r->reason, sizeof(r->reason),
+                 "Memory Pages Input/sec is about %.0f while available memory "
+                 "is %.1f%% and commit charge is %.1f%%. Sustained hard faults "
+                 "mean the disk is serving page traffic, which feels like "
+                 "system slowness.",
+                 m.hard_faults_per_sec, avail_pct, m.commit_percent);
+    } else {
+        snprintf(r->reason, sizeof(r->reason),
+                 "Memory Pages Input/sec is about %.0f while available memory "
+                 "is %.1f%%. Sustained hard faults mean the disk is serving "
+                 "page traffic, which feels like system slowness.",
+                 m.hard_faults_per_sec, avail_pct);
+    }
     wt_str_set(r->action, sizeof(r->action),
                "Reduce concurrent heavy apps; wait for scans/backups to "
                "finish. Run: wintune memory. WinTune never trims working sets.");
@@ -542,18 +573,27 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
             wt_str_set(r->id, sizeof(r->id), "WT-DISK-003");
             wt_str_set(r->title, sizeof(r->title),
                        "Disk throughput is high");
-            snprintf(r->reason, sizeof(r->reason),
-                     "Physical disk throughput averaged about %.1f MB/s "
-                     "(%.1f MB/s read, %.1f MB/s write) during the sample%s. "
-                     "This is normal under heavy I/O but worth reviewing if "
-                     "unexpected.",
-                     thru / (1024.0 * 1024.0),
-                     rep->disk_read_bytes_per_sec / (1024.0 * 1024.0),
-                     rep->disk_write_bytes_per_sec / (1024.0 * 1024.0),
-                     (rep->disk_queue_ok &&
-                      rep->disk_avg_queue_length >= WT_DISK_QUEUE_HIGH)
-                         ? "; queue length was also elevated"
-                         : "");
+            if (rep->disk_queue_ok &&
+                rep->disk_avg_queue_length >= WT_DISK_QUEUE_HIGH) {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Physical disk throughput averaged about %.1f MB/s "
+                         "(%.1f MB/s read, %.1f MB/s write) during the sample; "
+                         "average queue length was %.1f. This is normal under "
+                         "heavy I/O but worth reviewing if unexpected.",
+                         thru / (1024.0 * 1024.0),
+                         rep->disk_read_bytes_per_sec / (1024.0 * 1024.0),
+                         rep->disk_write_bytes_per_sec / (1024.0 * 1024.0),
+                         rep->disk_avg_queue_length);
+            } else {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Physical disk throughput averaged about %.1f MB/s "
+                         "(%.1f MB/s read, %.1f MB/s write) during the sample. "
+                         "This is normal under heavy I/O but worth reviewing if "
+                         "unexpected.",
+                         thru / (1024.0 * 1024.0),
+                         rep->disk_read_bytes_per_sec / (1024.0 * 1024.0),
+                         rep->disk_write_bytes_per_sec / (1024.0 * 1024.0));
+            }
             wt_str_set(r->action, sizeof(r->action),
                        "Review top disk consumers with 'wintune top --sort disk'.");
             r->severity = WT_SEVERITY_INFO;
@@ -578,9 +618,12 @@ static void wt_check_disk(const WT_ScanReport *rep, WT_RecommendationList *out)
                 wt_str_set(r->id, sizeof(r->id), "WT-DISK-002");
                 wt_str_set(r->title, sizeof(r->title), "A volume is low on free space");
                 snprintf(r->reason, sizeof(r->reason),
-                         "Drive %c: has only %.1f%% free space. Very low free "
-                         "space can slow down Windows and prevent updates.",
-                         (char)worst->root_path[0], worst->free_percent);
+                         "Drive %c: has only %.1f%% free space "
+                         "(%llu of %llu bytes free). Very low free space can "
+                         "slow down Windows and prevent updates.",
+                         (char)worst->root_path[0], worst->free_percent,
+                         (unsigned long long)worst->free_bytes,
+                         (unsigned long long)worst->total_bytes);
                 wt_str_set(r->action, sizeof(r->action),
                            "Free up space or move files to another volume.");
                 r->severity = (worst->free_percent < WT_DISK_FREE_HIGH_PCT)
@@ -625,15 +668,27 @@ static void wt_check_storage_health(WT_RecommendationList *out)
                 (void)WideCharToMultiByte(CP_UTF8, 0, d->model, -1, model_utf8,
                                           (int)sizeof(model_utf8), NULL, NULL);
             }
-            if (model_utf8[0] != '\0') {
+            if (model_utf8[0] != '\0' && d->temperature_ok) {
                 snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u (%s) reported a predicted failure "
+                         "PhysicalDrive%u (%s) reported predict_failure=1 "
+                         "via Windows storage health at %d C. Continuing to "
+                         "use a failing disk risks data loss.",
+                         d->physical_drive, model_utf8, d->temperature_c);
+            } else if (model_utf8[0] != '\0') {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "PhysicalDrive%u (%s) reported predict_failure=1 "
                          "via Windows storage health. Continuing to use a "
                          "failing disk risks data loss.",
                          d->physical_drive, model_utf8);
+            } else if (d->temperature_ok) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "PhysicalDrive%u reported predict_failure=1 via "
+                         "Windows storage health at %d C. Continuing to use "
+                         "a failing disk risks data loss.",
+                         d->physical_drive, d->temperature_c);
             } else {
                 snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u reported a predicted failure via "
+                         "PhysicalDrive%u reported predict_failure=1 via "
                          "Windows storage health. Continuing to use a failing "
                          "disk risks data loss.",
                          d->physical_drive);
@@ -674,26 +729,60 @@ static void wt_check_storage_health(WT_RecommendationList *out)
                 (void)WideCharToMultiByte(CP_UTF8, 0, d->model, -1, model_utf8,
                                           (int)sizeof(model_utf8), NULL, NULL);
             }
-            if (d->temperature_ok && model_utf8[0] != '\0') {
-                snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u (%s) reports %d C or an NVMe health "
-                         "threshold. This is advisory.",
-                         d->physical_drive, model_utf8, d->temperature_c);
-            } else if (d->temperature_ok) {
-                snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u reports %d C or an NVMe health "
-                         "threshold. This is advisory.",
-                         d->physical_drive, d->temperature_c);
-            } else if (model_utf8[0] != '\0') {
-                snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u (%s) NVMe health log is outside "
-                         "the reported threshold. This is advisory.",
-                         d->physical_drive, model_utf8);
-            } else {
-                snprintf(rec->reason, sizeof(rec->reason),
-                         "PhysicalDrive%u NVMe health log is outside the "
-                         "reported threshold. This is advisory.",
-                         d->physical_drive);
+            {
+                char metrics[192];
+                int pos = 0;
+                metrics[0] = '\0';
+                if (d->temperature_ok) {
+                    pos = snprintf(metrics, sizeof(metrics), "%d C",
+                                   d->temperature_c);
+                }
+                if (d->spare_percent >= 0 && pos >= 0 &&
+                    (size_t)pos < sizeof(metrics)) {
+                    pos += snprintf(metrics + pos, sizeof(metrics) - (size_t)pos,
+                                    "%sspare %d%%", pos > 0 ? ", " : "",
+                                    d->spare_percent);
+                    if (d->spare_threshold_percent >= 0 && pos >= 0 &&
+                        (size_t)pos < sizeof(metrics)) {
+                        pos += snprintf(metrics + pos,
+                                        sizeof(metrics) - (size_t)pos,
+                                        " (threshold %d%%)",
+                                        d->spare_threshold_percent);
+                    }
+                }
+                if (d->percentage_used >= 0 && pos >= 0 &&
+                    (size_t)pos < sizeof(metrics)) {
+                    pos += snprintf(metrics + pos, sizeof(metrics) - (size_t)pos,
+                                    "%spercentage used %d%%",
+                                    pos > 0 ? ", " : "", d->percentage_used);
+                }
+                if (d->critical_warning > 0 && pos >= 0 &&
+                    (size_t)pos < sizeof(metrics)) {
+                    pos += snprintf(metrics + pos, sizeof(metrics) - (size_t)pos,
+                                    "%scritical_warning 0x%x",
+                                    pos > 0 ? ", " : "", d->critical_warning);
+                }
+                (void)pos;
+                if (model_utf8[0] != '\0' && metrics[0] != '\0') {
+                    snprintf(rec->reason, sizeof(rec->reason),
+                             "PhysicalDrive%u (%s) reports %s. This is "
+                             "advisory.",
+                             d->physical_drive, model_utf8, metrics);
+                } else if (metrics[0] != '\0') {
+                    snprintf(rec->reason, sizeof(rec->reason),
+                             "PhysicalDrive%u reports %s. This is advisory.",
+                             d->physical_drive, metrics);
+                } else if (model_utf8[0] != '\0') {
+                    snprintf(rec->reason, sizeof(rec->reason),
+                             "PhysicalDrive%u (%s) NVMe health log is outside "
+                             "the reported threshold. This is advisory.",
+                             d->physical_drive, model_utf8);
+                } else {
+                    snprintf(rec->reason, sizeof(rec->reason),
+                             "PhysicalDrive%u NVMe health log is outside the "
+                             "reported threshold. This is advisory.",
+                             d->physical_drive);
+                }
             }
         }
         wt_str_set(rec->action, sizeof(rec->action),
@@ -802,11 +891,19 @@ static void wt_check_reliability(WT_RecommendationList *out)
             wt_str_set(rec->id, sizeof(rec->id), "WT-RELIABILITY-003");
             wt_str_set(rec->title, sizeof(rec->title),
                        "Kernel crash / dump metadata present");
-            snprintf(rec->reason, sizeof(rec->reason),
-                     "Found %u bugcheck report(s)%s in the lookback window. "
-                     "A recent bugcheck can explain lingering slowness.",
-                     rel.bugcheck_count,
-                     has_kernel_dump ? " and local kernel dump file(s)" : "");
+            if (has_kernel_dump) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Found %u bugcheck report(s) and %zu local kernel "
+                         "dump file(s) in the last %d days. A recent bugcheck "
+                         "can explain lingering slowness.",
+                         rel.bugcheck_count, rel.dump_meta_count,
+                         rel.lookback_days);
+            } else {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Found %u bugcheck report(s) in the last %d days. "
+                         "A recent bugcheck can explain lingering slowness.",
+                         rel.bugcheck_count, rel.lookback_days);
+            }
             wt_str_set(rec->action, sizeof(rec->action),
                        "Review dumps with WinDbg or vendor tools if needed. "
                        "WinTune never opens or uploads dump contents. "
@@ -839,11 +936,33 @@ static void wt_check_maintenance(const WT_ScanReport *rep,
             wt_str_set(rec->id, sizeof(rec->id), "WT-MAINT-001");
             wt_str_set(rec->title, sizeof(rec->title),
                        "Defender activity overlaps busy samples");
-            snprintf(rec->reason, sizeof(rec->reason),
-                     "High %s samples overlapped Microsoft Defender-related "
-                     "processes or scheduled scans. Security scans are "
-                     "important but can feel like system slowness.",
-                     maint.disk_hot ? "disk" : "CPU");
+            if (maint.disk_hot && maint.cpu_hot) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "CPU averaged %.1f%% (%u hot of %u samples) and disk "
+                         "active time averaged %.1f%% (%u hot) while Defender-"
+                         "related processes or scans were active. Security "
+                         "scans are important but can feel like system "
+                         "slowness.",
+                         maint.cpu_percent, maint.cpu_hot_samples,
+                         maint.sample_count, maint.disk_active_percent,
+                         maint.disk_hot_samples);
+            } else if (maint.disk_hot) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Disk active time averaged %.1f%% (%u hot of %u "
+                         "samples) while Defender-related processes or scans "
+                         "were active. Security scans are important but can "
+                         "feel like system slowness.",
+                         maint.disk_active_percent, maint.disk_hot_samples,
+                         maint.sample_count);
+            } else {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "CPU averaged %.1f%% (%u hot of %u samples) while "
+                         "Defender-related processes or scans were active. "
+                         "Security scans are important but can feel like "
+                         "system slowness.",
+                         maint.cpu_percent, maint.cpu_hot_samples,
+                         maint.sample_count);
+            }
             wt_str_set(rec->action, sizeof(rec->action),
                        "Prefer Windows Security scheduled scan outside work "
                        "hours / Active hours. Do not disable Defender. "
@@ -862,10 +981,32 @@ static void wt_check_maintenance(const WT_ScanReport *rep,
             wt_str_set(rec->id, sizeof(rec->id), "WT-MAINT-002");
             wt_str_set(rec->title, sizeof(rec->title),
                        "Windows Update/servicing overlaps high load");
-            wt_str_set(rec->reason, sizeof(rec->reason),
-                       "Update Orchestrator / servicing workers were active "
-                       "while CPU or disk samples were hot. Installing updates "
-                       "during work hours can stall interactive use.");
+            if (maint.disk_hot && maint.cpu_hot) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Update Orchestrator / servicing workers were active "
+                         "while CPU averaged %.1f%% (%u hot of %u) and disk "
+                         "active time averaged %.1f%% (%u hot). Installing "
+                         "updates during work hours can stall interactive use.",
+                         maint.cpu_percent, maint.cpu_hot_samples,
+                         maint.sample_count, maint.disk_active_percent,
+                         maint.disk_hot_samples);
+            } else if (maint.disk_hot) {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Update Orchestrator / servicing workers were active "
+                         "while disk active time averaged %.1f%% (%u hot of "
+                         "%u samples). Installing updates during work hours "
+                         "can stall interactive use.",
+                         maint.disk_active_percent, maint.disk_hot_samples,
+                         maint.sample_count);
+            } else {
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "Update Orchestrator / servicing workers were active "
+                         "while CPU averaged %.1f%% (%u hot of %u samples). "
+                         "Installing updates during work hours can stall "
+                         "interactive use.",
+                         maint.cpu_percent, maint.cpu_hot_samples,
+                         maint.sample_count);
+            }
             wt_str_set(rec->action, sizeof(rec->action),
                        "Schedule updates/reboots via Windows Update Active "
                        "hours. Do not disable Windows Update. "
@@ -884,9 +1025,12 @@ static void wt_check_maintenance(const WT_ScanReport *rep,
             wt_str_set(rec->id, sizeof(rec->id), "WT-MAINT-003");
             wt_str_set(rec->title, sizeof(rec->title),
                        "Background optimization overlaps high disk");
-            wt_str_set(rec->reason, sizeof(rec->reason),
-                       "Search indexing, defrag/optimize, or compatibility "
-                       "assessment overlapped high disk active time.");
+            snprintf(rec->reason, sizeof(rec->reason),
+                     "Search indexing, defrag/optimize, or compatibility "
+                     "assessment overlapped disk active time averaging "
+                     "%.1f%% (%u hot of %u samples).",
+                     maint.disk_active_percent, maint.disk_hot_samples,
+                     maint.sample_count);
             wt_str_set(rec->action, sizeof(rec->action),
                        "Review Task Scheduler / Storage optimize schedule for "
                        "off-peak hours. Do not disable security features. "
@@ -899,25 +1043,33 @@ static void wt_check_maintenance(const WT_ScanReport *rep,
         }
     }
 
-    if ((maint.defender_active ? 1 : 0) + (maint.update_active ? 1 : 0) +
-            (maint.optimize_active ? 1 : 0) >=
-        2) {
-        rec = wt_rec_add(out);
-        if (rec != NULL) {
-            wt_str_set(rec->id, sizeof(rec->id), "WT-MAINT-004");
-            wt_str_set(rec->title, sizeof(rec->title),
-                       "Multiple maintenance workloads concurrent");
-            wt_str_set(rec->reason, sizeof(rec->reason),
-                       "More than one maintenance class (Defender, Update, "
-                       "optimization) was active during the scan window.");
-            wt_str_set(rec->action, sizeof(rec->action),
-                       "Stagger Defender scans, updates, and Optimize Drives "
-                       "to idle hours when possible. Never disable security.");
-            rec->severity = WT_SEVERITY_INFO;
-            rec->risk = WT_RISK_NONE;
-            rec->confidence_percent = 70;
-            wt_str_set(rec->confidence_basis, sizeof(rec->confidence_basis),
-                       "multiple maint kinds in one window");
+    {
+        int classes = (maint.defender_active ? 1 : 0) +
+                      (maint.update_active ? 1 : 0) +
+                      (maint.optimize_active ? 1 : 0);
+        if (classes >= 2) {
+            rec = wt_rec_add(out);
+            if (rec != NULL) {
+                wt_str_set(rec->id, sizeof(rec->id), "WT-MAINT-004");
+                wt_str_set(rec->title, sizeof(rec->title),
+                           "Multiple maintenance workloads concurrent");
+                snprintf(rec->reason, sizeof(rec->reason),
+                         "%d maintenance classes were active in the same "
+                         "scan window (Defender=%d, Update=%d, "
+                         "optimization=%d).",
+                         classes, maint.defender_active ? 1 : 0,
+                         maint.update_active ? 1 : 0,
+                         maint.optimize_active ? 1 : 0);
+                wt_str_set(rec->action, sizeof(rec->action),
+                           "Stagger Defender scans, updates, and Optimize "
+                           "Drives to idle hours when possible. Never disable "
+                           "security.");
+                rec->severity = WT_SEVERITY_INFO;
+                rec->risk = WT_RISK_NONE;
+                rec->confidence_percent = 70;
+                wt_str_set(rec->confidence_basis, sizeof(rec->confidence_basis),
+                           "multiple maint kinds in one window");
+            }
         }
     }
 }
@@ -1047,12 +1199,15 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
                            "Windows detected boot performance degradation");
                 snprintf(r->reason, sizeof(r->reason),
                          "The Diagnostic-Performance log reports boot "
-                         "degradation on the last %s boot.%s%s",
+                         "degradation on the last %s boot (%.1f s). Across "
+                         "%zu recent boots, %u were degraded.%s%s",
                          wt_boot_kind_name(b->last_boot_kind),
-                         (h->degraded_count > 1)
-                             ? " Multiple recent boots were degraded."
-                             : " Confirm with another reboot before major "
-                               "changes.",
+                         b->boot_duration_ms / 1000.0, h->count,
+                         h->degraded_count,
+                         (h->degraded_count <= 1)
+                             ? " Confirm with another reboot before major "
+                               "changes."
+                             : "",
                          b->degradation_summary[0] != L'\0'
                              ? " See 'wintune boot analyze' for component "
                                "details."
@@ -1119,13 +1274,41 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         wt_str_set(r->id, sizeof(r->id), "WT-UPDATE-001");
         wt_str_set(r->title, sizeof(r->title),
                    "A reboot is pending to finish updates or servicing");
-        snprintf(r->reason, sizeof(r->reason),
-                 "Windows reports a pending reboot%s%s%s. Leaving the "
-                 "machine without rebooting can leave updates incomplete and "
-                 "may keep showing restart prompts.",
-                 u->reboot_wu ? " (Windows Update)" : "",
-                 u->reboot_cbs ? " (component servicing)" : "",
-                 u->reboot_pending_file_rename ? " (file operations)" : "");
+        {
+            int signals = (u->reboot_wu ? 1 : 0) + (u->reboot_cbs ? 1 : 0) +
+                          (u->reboot_pending_file_rename ? 1 : 0);
+            char kinds[96];
+            int kpos = 0;
+            kinds[0] = '\0';
+            if (u->reboot_wu) {
+                kpos = snprintf(kinds, sizeof(kinds), "Windows Update");
+            }
+            if (u->reboot_cbs && kpos >= 0 && (size_t)kpos < sizeof(kinds)) {
+                kpos += snprintf(kinds + kpos, sizeof(kinds) - (size_t)kpos,
+                                 "%scomponent servicing",
+                                 kpos > 0 ? ", " : "");
+            }
+            if (u->reboot_pending_file_rename && kpos >= 0 &&
+                (size_t)kpos < sizeof(kinds)) {
+                kpos += snprintf(kinds + kpos, sizeof(kinds) - (size_t)kpos,
+                                 "%sfile operations", kpos > 0 ? ", " : "");
+            }
+            (void)kpos;
+            if (kinds[0] != '\0') {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Windows reports a pending reboot (%d signal(s): %s). "
+                         "Leaving the machine without rebooting can leave "
+                         "updates incomplete and may keep showing restart "
+                         "prompts.",
+                         signals > 0 ? signals : 1, kinds);
+            } else {
+                snprintf(r->reason, sizeof(r->reason),
+                         "Windows reports a pending reboot (reboot_required=1). "
+                         "Leaving the machine without rebooting can leave "
+                         "updates incomplete and may keep showing restart "
+                         "prompts.");
+            }
+        }
         wt_str_set(r->action, sizeof(r->action),
                    "Schedule a reboot when convenient; run 'wintune updates'.");
         r->severity = WT_SEVERITY_MEDIUM;
@@ -1180,9 +1363,11 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
         wt_str_set(r->id, sizeof(r->id), "WT-UPDATE-004");
         wt_str_set(r->title, sizeof(r->title),
                    "Windows Update service is not running");
-        wt_str_set(r->reason, sizeof(r->reason),
-                   "The Windows Update service (wuauserv) is stopped. Updates "
-                   "cannot be checked or installed until it is running.");
+        snprintf(r->reason, sizeof(r->reason),
+                 "The Windows Update service (wuauserv) reports "
+                 "running=%d (stopped). Updates cannot be checked or "
+                 "installed until it is running.",
+                 u->wu_service_running);
         wt_str_set(r->action, sizeof(r->action),
                    "Start the Windows Update service or use Settings > Windows Update.");
         r->severity = WT_SEVERITY_LOW;
@@ -1522,14 +1707,28 @@ static void wt_check_audio(const WT_ScanReport *rep, WT_RecommendationList *out)
     wt_str_set(r->id, sizeof(r->id), "WT-AUDIO-001");
     wt_str_set(r->title, sizeof(r->title),
                "An audio endpoint is in exclusive mode");
-    snprintf(r->reason, sizeof(r->reason),
-             "\"%s\" (%s) %s. Exclusive mode bypasses the shared audio engine "
-             "and can add latency or silence other apps. This is a hint only. "
-             "WinTune does not change audio devices or exclusive-mode settings.",
-             name_utf8[0] != '\0' ? name_utf8 : "Audio endpoint",
-             hit->render ? "render" : "capture",
-             hit->exclusive_only ? "is exclusive-only"
-                                 : "is currently held in exclusive mode");
+    {
+        unsigned int exclusive_count = 0;
+        unsigned int i;
+        for (i = 0; i < rep->audio.endpoint_count; ++i) {
+            if (rep->audio.endpoints[i].probed &&
+                rep->audio.endpoints[i].exclusive) {
+                exclusive_count++;
+            }
+        }
+        snprintf(r->reason, sizeof(r->reason),
+                 "\"%s\" (%s) %s (exclusive=%d, exclusive_only=%d). %u of %u "
+                 "probed endpoint(s) are exclusive. Exclusive mode bypasses "
+                 "the shared audio engine and can add latency or silence "
+                 "other apps. This is a hint only. WinTune does not change "
+                 "audio devices or exclusive-mode settings.",
+                 name_utf8[0] != '\0' ? name_utf8 : "Audio endpoint",
+                 hit->render ? "render" : "capture",
+                 hit->exclusive_only ? "is exclusive-only"
+                                     : "is currently held in exclusive mode",
+                 hit->exclusive ? 1 : 0, hit->exclusive_only ? 1 : 0,
+                 exclusive_count, rep->audio.endpoint_count);
+    }
     wt_str_set(r->action, sizeof(r->action),
                "Close the app that took exclusive control, or clear exclusive "
                "mode in the device properties.");
@@ -1567,12 +1766,20 @@ static void wt_check_search(const WT_ScanReport *rep, WT_RecommendationList *out
                  "backlog can use disk and CPU until it finishes. WinTune "
                  "does not disable Search.",
                  rep->search.backlog_items);
+    } else if (rep->search.items_ok) {
+        snprintf(r->reason, sizeof(r->reason),
+                 "Windows Search catalog is %s with %ld item(s) indexed. A "
+                 "full crawl or catalog recovery can use disk and CPU until "
+                 "it finishes. WinTune does not disable Search.",
+                 wt_search_status_token(rep->search.status),
+                 rep->search.items_indexed);
     } else {
         snprintf(r->reason, sizeof(r->reason),
-                 "Windows Search catalog is %s. A full crawl or catalog "
-                 "recovery can use disk and CPU until it finishes. WinTune "
-                 "does not disable Search.",
-                 wt_search_status_token(rep->search.status));
+                 "Windows Search catalog status is %s (status code %d). A "
+                 "full crawl or catalog recovery can use disk and CPU until "
+                 "it finishes. WinTune does not disable Search.",
+                 wt_search_status_token(rep->search.status),
+                 rep->search.status);
     }
     wt_str_set(r->action, sizeof(r->action),
                "Wait for indexing to finish, or narrow indexed locations in "

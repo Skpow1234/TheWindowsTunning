@@ -558,7 +558,8 @@ safety.
 wintune recommend
 ```
 
-Each recommendation includes: id, title, severity, confidence, reason, expected
+Each recommendation includes: id, title, severity, confidence, reason (with
+the measured number that triggered it), expected
 impact, risk level, requires-admin, rollback-available, and the command to
 apply (if any). Recommendations are deterministic and explainable.
 

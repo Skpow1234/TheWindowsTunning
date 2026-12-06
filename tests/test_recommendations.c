@@ -29,6 +29,28 @@ static int list_has_id(const WT_RecommendationList *list, const char *id)
     return 0;
 }
 
+static int reason_has_digit(const WT_RecommendationList *list, const char *id)
+{
+    size_t i;
+    const char *p;
+
+    if (list == NULL || id == NULL) {
+        return 0;
+    }
+    for (i = 0; i < list->count; ++i) {
+        if (strcmp(list->items[i].id, id) != 0) {
+            continue;
+        }
+        for (p = list->items[i].reason; *p != '\0'; ++p) {
+            if (*p >= '0' && *p <= '9') {
+                return 1;
+            }
+        }
+        return 0;
+    }
+    return 0;
+}
+
 int main(void)
 {
     expect_true(strcmp(wt_severity_to_string(WT_SEVERITY_HIGH), "high") == 0,
@@ -72,6 +94,8 @@ int main(void)
     report.memory.used_percent = 94.0;
     expect_true(wt_generate_recommendations(&report, &list) == WT_OK, "gen mem");
     expect_true(list_has_id(&list, "WT-MEMORY-001"), "memory pressure id");
+    expect_true(reason_has_digit(&list, "WT-MEMORY-001"),
+                "memory reason has measured number");
 
     /* High disk active => WT-DISK-001 (extreme single sample still allowed). */
     wt_scan_report_init(&report);
@@ -83,6 +107,8 @@ int main(void)
     report.scan_sample_count = 1;
     expect_true(wt_generate_recommendations(&report, &list) == WT_OK, "gen disk");
     expect_true(list_has_id(&list, "WT-DISK-001"), "disk active id");
+    expect_true(reason_has_digit(&list, "WT-DISK-001"),
+                "disk reason has measured number");
 
     /* Mild single-sample disk must not fire (Phase 35). */
     wt_scan_report_init(&report);
@@ -128,8 +154,11 @@ int main(void)
     (void)wcscpy_s(report.power.active_name,
                    sizeof(report.power.active_name) / sizeof(wchar_t),
                    L"Balanced");
+    report.power.processor_max_pct_ac = 100;
     expect_true(wt_generate_recommendations(&report, &list) == WT_OK, "gen power");
     expect_true(list_has_id(&list, "WT-POWER-001"), "power on AC id");
+    expect_true(reason_has_digit(&list, "WT-POWER-001"),
+                "power reason has measured number");
 
     /* Phase 32: single slow boot must not fire WT-BOOT-001. */
     wt_scan_report_init(&report);
@@ -163,6 +192,8 @@ int main(void)
     expect_true(wt_generate_recommendations(&report, &list) == WT_OK,
                 "gen boot pattern");
     expect_true(list_has_id(&list, "WT-BOOT-001"), "sustained slow boots");
+    expect_true(reason_has_digit(&list, "WT-BOOT-001"),
+                "boot reason has measured number");
 
     if (g_failed) {
         fputs("recommendations tests failed\n", stderr);

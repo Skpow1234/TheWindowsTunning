@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–73 are done. See [`roadmap.md`](roadmap.md). Phases 74–157 are
+Phases 0–74 are done. See [`roadmap.md`](roadmap.md). Phases 75–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -259,9 +259,14 @@ No new collector and no recommendation id.
 
 ### Phase 74 — Numbers in reasons
 
-**Status:** Planned
+**Status:** Done
 
-**Deliver:** Put the measured number in every recommendation reason, not only the prose.
+**Deliver:** Put the measured number in every recommendation reason, not only
+the prose. Power, memory, disk, storage, reliability, maintenance, CPU, boot,
+updates, blockers, startup, tasks, uninstall, GPU, audio, and search reasons
+include the measured value that triggered the finding (percent, count, watts,
+milliseconds, bytes, or explicit 0/1 flags). No new recommendation id and no
+apply change.
 
 ### Phase 75 — Confidence in text
 
