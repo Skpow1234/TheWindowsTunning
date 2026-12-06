@@ -441,8 +441,33 @@ static void wt_tui_render_processes(WT_TuiScreen *s, const WT_TuiTheme *t,
     int shown = 0;
     for (size_t i = scroll; i < count && shown < max_rows; ++i, ++shown) {
         char name[64];
+        int name_cols;
         WideCharToMultiByte(CP_UTF8, 0, procs[i].name, -1, name, sizeof(name),
                             NULL, NULL);
+        /* %-.*s precision is bytes; keep ASCII/UTF-8 names within column
+         * width without splitting a multibyte sequence. */
+        name_cols = (show_cpu && show_net) ? 12 : (show_cpu ? 14 : 16);
+        {
+            int nbytes = 0;
+            int cols = 0;
+            while (name[nbytes] != '\0' && cols < name_cols) {
+                unsigned char c = (unsigned char)name[nbytes];
+                int clen = 1;
+                if (c >= 0xF0) {
+                    clen = 4;
+                } else if (c >= 0xE0) {
+                    clen = 3;
+                } else if (c >= 0xC0) {
+                    clen = 2;
+                }
+                if (name[nbytes + clen - 1] == '\0') {
+                    break;
+                }
+                nbytes += clen;
+                cols++;
+            }
+            name[nbytes] = '\0';
+        }
         char ws[32], pv[32], sess[8], handles[16], gdi[16];
         wt_tui_human(procs[i].working_set_bytes, ws, sizeof(ws));
         wt_tui_human(procs[i].private_bytes, pv, sizeof(pv));
@@ -458,6 +483,10 @@ static void wt_tui_render_processes(WT_TuiScreen *s, const WT_TuiTheme *t,
             snprintf(gdi, sizeof(gdi), "-");
         }
         const char *il = wt_tui_il(procs[i].integrity);
+
+        if (wt_tui_screen_remaining(s) <= 0) {
+            break;
+        }
 
         if (show_cpu && show_net) {
             double disk_rate = 0.0;
@@ -485,12 +514,12 @@ static void wt_tui_render_processes(WT_TuiScreen *s, const WT_TuiTheme *t,
             wt_tui_rate(net_rate, net, sizeof(net));
             if (procs[i].cpu_percent >= 0.0) {
                 wt_tui_screen_line(
-                    s, "%-6lu %-6lu %-4s %-4s %-12.12s %5.1f%% %8s %7s %7s %5s %4s",
+                    s, "%-6lu %-6lu %-4s %-4s %-12s %5.1f%% %8s %7s %7s %5s %4s",
                     procs[i].pid, procs[i].parent_pid, sess, il, name,
                     procs[i].cpu_percent, ws, disk, net, handles, gdi);
             } else {
                 wt_tui_screen_line(
-                    s, "%-6lu %-6lu %-4s %-4s %-12.12s %6s %8s %7s %7s %5s %4s",
+                    s, "%-6lu %-6lu %-4s %-4s %-12s %6s %8s %7s %7s %5s %4s",
                     procs[i].pid, procs[i].parent_pid, sess, il, name, "-", ws,
                     disk, net, handles, gdi);
             }
@@ -506,18 +535,18 @@ static void wt_tui_render_processes(WT_TuiScreen *s, const WT_TuiTheme *t,
             wt_tui_rate(disk_rate, disk, sizeof(disk));
             if (procs[i].cpu_percent >= 0.0) {
                 wt_tui_screen_line(
-                    s, "%-6lu %-6lu %-4s %-4s %-14.14s %5.1f%% %8s %8s %5s %4s",
+                    s, "%-6lu %-6lu %-4s %-4s %-14s %5.1f%% %8s %8s %5s %4s",
                     procs[i].pid, procs[i].parent_pid, sess, il, name,
                     procs[i].cpu_percent, ws, disk, handles, gdi);
             } else {
                 wt_tui_screen_line(
-                    s, "%-6lu %-6lu %-4s %-4s %-14.14s %6s %8s %8s %5s %4s",
+                    s, "%-6lu %-6lu %-4s %-4s %-14s %6s %8s %8s %5s %4s",
                     procs[i].pid, procs[i].parent_pid, sess, il, name, "-", ws,
                     disk, handles, gdi);
             }
         } else {
             wt_tui_screen_line(
-                s, "%-6lu %-6lu %-4s %-4s %-16.16s %10s %10s %5s %4s",
+                s, "%-6lu %-6lu %-4s %-4s %-16s %10s %10s %5s %4s",
                 procs[i].pid, procs[i].parent_pid, sess, il, name, ws, pv,
                 handles, gdi);
         }
@@ -1234,6 +1263,7 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
     }
 
     WT_TuiTheme theme;
+    int gauge_width_base;
     wt_tui_theme_init(&theme, color, unicode);
     if (opts != NULL && opts->theme != NULL) {
         wt_tui_theme_apply_preset(&theme, opts->theme);
@@ -1247,6 +1277,7 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
             theme.color = 0;
         }
     }
+    gauge_width_base = theme.gauge_width;
     if (safe) {
         wt_tui_theme_apply_safe_layout(&theme);
         if (opts != NULL && opts->theme != NULL &&
@@ -1419,20 +1450,41 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
             }
         }
 
-        int header_lines = 2;
-        int gauge_lines = 4;
+        int header_lines = 2; /* title + rule */
+        int gauge_lines = 4;  /* cpu/ram/disk + NET */
         if (state.hist.count > 1 && !theme.skip_sparklines) {
             gauge_lines += 5; /* cpu~/ram~/dsk~ + dn~/up~ */
         }
-        int title_footer = 4;
-        int max_rows = rows - header_lines - gauge_lines - title_footer;
-        if (max_rows < 2) max_rows = 2;
+        /* title + sort/header chrome + bottom rule + keys (+ hung slack) */
+        int chrome_below_gauges = 1 + 2 + 2 + 1;
+        int max_rows =
+            rows - header_lines - gauge_lines - chrome_below_gauges;
+        if (max_rows < 2) {
+            max_rows = 2;
+        }
         if ((theme.preset == WT_TUI_THEME_COMPACT || theme.safe_layout) &&
             max_rows > 8) {
             max_rows = 8;
         }
 
+        /* Keep gauge glyphs from wrapping the terminal (wrap scrolls the
+         * alt-screen and looks like a tearing glitch on refresh). */
+        {
+            int label_w = theme.label_width > 0 ? theme.label_width : 5;
+            int suffix_budget = 24; /* "21.3 GB / 31.1 GB" and similar */
+            int gauge_budget = width - label_w - 12 - suffix_budget;
+            if (gauge_budget < 8) {
+                gauge_budget = 8;
+            }
+            theme.gauge_width = gauge_width_base;
+            if (theme.gauge_width > gauge_budget) {
+                theme.gauge_width = gauge_budget;
+            }
+        }
+
         wt_tui_screen_reset(&screen);
+        /* Hard cap: never emit more lines than the console has rows. */
+        wt_tui_screen_set_max_lines(&screen, rows > 1 ? rows : 1);
 
         if (too_small) {
             wt_tui_screen_line(&screen, "%sWinTune TUI%s", wt_tui_bold(&theme),

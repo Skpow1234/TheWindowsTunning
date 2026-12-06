@@ -36,6 +36,8 @@ WT_Result wt_tui_screen_init(WT_TuiScreen *s)
     s->cap = WT_TUI_SCREEN_INITIAL_CAP;
     s->len = 0;
     s->buf[0] = '\0';
+    s->lines = 0;
+    s->max_lines = 0;
     return WT_OK;
 }
 
@@ -46,15 +48,42 @@ void wt_tui_screen_free(WT_TuiScreen *s)
         s->buf = NULL;
         s->cap = 0;
         s->len = 0;
+        s->lines = 0;
+        s->max_lines = 0;
     }
 }
 
 void wt_tui_screen_reset(WT_TuiScreen *s)
 {
     s->len = 0;
+    s->lines = 0;
     if (s->buf != NULL) {
         s->buf[0] = '\0';
     }
+}
+
+void wt_tui_screen_set_max_lines(WT_TuiScreen *s, int max_lines)
+{
+    if (s == NULL) {
+        return;
+    }
+    s->max_lines = max_lines > 0 ? max_lines : 0;
+}
+
+int wt_tui_screen_lines(const WT_TuiScreen *s)
+{
+    return s != NULL ? s->lines : 0;
+}
+
+int wt_tui_screen_remaining(const WT_TuiScreen *s)
+{
+    if (s == NULL || s->max_lines <= 0) {
+        return 9999;
+    }
+    if (s->lines >= s->max_lines) {
+        return 0;
+    }
+    return s->max_lines - s->lines;
 }
 
 void wt_tui_screen_append(WT_TuiScreen *s, const char *text)
@@ -75,6 +104,14 @@ void wt_tui_screen_line(WT_TuiScreen *s, const char *fmt, ...)
 {
     char line[1024];
     va_list args;
+
+    if (s == NULL) {
+        return;
+    }
+    if (s->max_lines > 0 && s->lines >= s->max_lines) {
+        return;
+    }
+
     va_start(args, fmt);
     int n = vsnprintf(line, sizeof(line), fmt, args);
     va_end(args);
@@ -84,14 +121,22 @@ void wt_tui_screen_line(WT_TuiScreen *s, const char *fmt, ...)
 
     wt_tui_screen_append(s, line);
     wt_tui_screen_append(s, "\x1b[K\r\n"); /* erase to EOL, then newline */
+    s->lines++;
 }
 
 void wt_tui_screen_flush(WT_TuiScreen *s, FILE *out)
 {
-    fputs("\x1b[H", out);              /* cursor home */
-    if (s->len > 0) {
+    if (out == NULL) {
+        return;
+    }
+    /* Synchronized update (CSI ? 2026): Windows Terminal / modern hosts paint
+     * the whole frame atomically so mid-refresh tears are not visible. */
+    fputs("\x1b[?2026h", out);
+    fputs("\x1b[H", out); /* cursor home */
+    if (s != NULL && s->len > 0) {
         fwrite(s->buf, 1, s->len, out);
     }
-    fputs("\x1b[J", out);              /* erase from cursor to end of display */
+    fputs("\x1b[J", out); /* erase from cursor to end of display */
+    fputs("\x1b[?2026l", out);
     fflush(out);
 }
