@@ -42,7 +42,7 @@ wintune tray        # system tray icon (native Win32, read-only by default)
 wintune rollback    # list / apply rollback records
 wintune fleet       # pack multi-host JSON reports into a local ZIP
 wintune version     # version info
-wintune help        # usage
+wintune help        # usage (read-only vs mutating sections)
 wintune help scan   # flags, exit codes, whether it mutates
 wintune apply --help
 ```
@@ -709,4 +709,7 @@ Arch: x64
 
 - In JSON mode: no banners, no progress text, no ANSI colors; partial failure
   data is included inside the JSON where possible.
+- Failures print a stable next step on stderr (and `win32=` / `pdh=` when known).
+  With `--json-errors`, the JSON `error` object also includes `next` and optional
+  `win32` / `pdh` fields.
 - Non-interactive sessions are detected and rendered conservatively.

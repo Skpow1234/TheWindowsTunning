@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–81 are done. See [`roadmap.md`](roadmap.md). Phases 82–120 and
+Phases 0–83 are done. See [`roadmap.md`](roadmap.md). Phases 84–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -343,13 +343,13 @@ the command list.
 
 ### Phase 82 — Help sections
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Split `wintune help` into read-only commands and commands that change the system.
 
 ### Phase 83 — Error next step
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Include the Win32 or PDH code plus the next step in every error.
 

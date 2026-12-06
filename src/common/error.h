@@ -30,4 +30,20 @@ WT_Result wt_format_win32_error(unsigned long error_code,
                                 wchar_t *buffer,
                                 size_t buffer_count);
 
+/* Phase 83: optional OS/PDH detail attached to the last failure. */
+void wt_error_clear_detail(void);
+void wt_error_set_win32(unsigned long code);
+void wt_error_set_pdh(unsigned long status);
+unsigned long wt_error_win32(void); /* 0 when unset */
+unsigned long wt_error_pdh(void);   /* 0 when unset */
+
+/* Stable next-step hint for a result (never NULL). */
+const char *wt_error_next_step(WT_Result result);
+
+/* Build "message (win32=N). Next: ..." into out. Always NUL-terminates. */
+void wt_error_format_message(WT_Result result,
+                             const char *message,
+                             char *out,
+                             size_t out_cap);
+
 #endif /* WINTUNE_ERROR_H */

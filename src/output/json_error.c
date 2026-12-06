@@ -2,6 +2,7 @@
 
 #include "cli/cli.h"
 #include "cli/exit_codes.h"
+#include "common/error.h"
 #include "output/json.h"
 #include "platform/console.h"
 #include "platform/time.h"
@@ -62,6 +63,21 @@ void wt_json_emit_error(FILE *out,
     if (message != NULL && message[0] != '\0') {
         wt_json_key(&w, "message");
         wt_json_string(&w, message);
+    }
+    if (wt_error_win32() != 0) {
+        wt_json_key(&w, "win32");
+        wt_json_uint64(&w, (unsigned long long)wt_error_win32());
+    }
+    if (wt_error_pdh() != 0) {
+        wt_json_key(&w, "pdh");
+        wt_json_uint64(&w, (unsigned long long)wt_error_pdh());
+    }
+    {
+        const char *next = wt_error_next_step(result);
+        if (next != NULL && next[0] != '\0') {
+            wt_json_key(&w, "next");
+            wt_json_string(&w, next);
+        }
     }
     wt_json_end_object(&w);
 

@@ -5,6 +5,7 @@
 
 typedef struct WT_CliHelpEntry {
     const wchar_t *name;
+    const char *brief;   /* one-line list text for wintune help */
     const char *summary;
     const char *mutates; /* "no", "yes", or "subcommands" */
     const char *usage;
@@ -15,6 +16,7 @@ typedef struct WT_CliHelpEntry {
 static const WT_CliHelpEntry g_help[] = {
     {
         L"scan",
+        "Run a full local performance scan",
         "Full local performance scan (CPU, memory, disk, GPU, power, …).",
         "no",
         "wintune scan [--json] [--samples N] [--interval MS] [--no-recommendations]",
@@ -27,6 +29,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"top",
+        "Show process usage (--page walks the full list)",
         "Process usage snapshot or watch mode. --page walks the full list.",
         "no",
         "wintune top [--sort cpu|memory|disk|network] [--limit N] [--page N]\n"
@@ -41,6 +44,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"tui",
+        "Live terminal dashboard (read-only)",
         "Live terminal dashboard. Read-only; never applies changes.",
         "no",
         "wintune tui [--theme NAME] [--frames N] [--include-network]",
@@ -51,6 +55,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"doctor",
+        "scan + recommend + summary (never applies)",
         "Scan + recommend + summary + guided plan. Never applies changes.",
         "no",
         "wintune doctor [--plan] [--json] [--samples N] [--interval MS]",
@@ -60,6 +65,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"recommend",
+        "Generate recommendations without applying them",
         "Generate recommendations without applying them.",
         "no",
         "wintune recommend [--json] [--samples N] [--interval MS]",
@@ -67,20 +73,19 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage; 20 error"
     },
     {
-        L"apply",
-        "Apply one allow-listed recommendation by id (confirm or --yes).",
-        "yes",
-        "wintune apply <ID> [target] [--yes] [--dry-run] [--json]",
-        "  <ID>                e.g. WT-POWER-001, WT-STARTUP-DISABLE\n"
-        "  target              Required for startup/task applies\n"
-        "  --yes               Confirm without prompt\n"
-        "  --dry-run/--preview Preview only\n"
-        "  --via-service / --json / --json-errors",
-        "0 ok; 2 usage; 10 cancelled; 11 access_denied; 12 not_found;\n"
-        "13 not_supported (advisory/blocked); 20 error"
+        L"report",
+        "Write a local performance report",
+        "Write a local performance report file.",
+        "no",
+        "wintune report [--format text|json] [--output PATH]",
+        "  --format text|json\n"
+        "  --output PATH       Destination file\n"
+        "  --samples / --interval",
+        "0 ok; 2 usage; 20 error (writes a local file only; no system change)"
     },
     {
         L"startup",
+        "Show startup entries; optional disable/delay",
         "List startup entries; optional disable/delay (confirm required).",
         "subcommands",
         "wintune startup [--json] [--measured] [--include-tasks]\n"
@@ -93,6 +98,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"tasks",
+        "Scheduled tasks (list / delay / disable)",
         "Scheduled tasks (logon/boot). Delay/disable are mutating.",
         "subcommands",
         "wintune tasks list [--json] [--logon] [--measured]\n"
@@ -103,28 +109,72 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage; 10 cancelled; 11 access_denied; 12 not_found; 20 error"
     },
     {
-        L"power",
-        "Show power plan; optional --set switches to an existing Windows plan.",
-        "subcommands",
-        "wintune power [--json]\n"
-        "wintune power --set balanced|performance|saver [--yes] [--dry-run]",
-        "  (default)           Read-only plan + rates\n"
-        "  --set <plan>        Mutating switch to existing plan\n"
-        "  --yes / --dry-run / --json",
-        "0 ok; 2 usage; 10 cancelled; 20 error"
+        L"updates",
+        "Windows Update and reboot readiness",
+        "Windows Update and reboot readiness. Read-only.",
+        "no",
+        "wintune updates [--json]",
+        "  --json",
+        "0 ok; 2 usage; 11 access_denied; 20 error"
     },
     {
-        L"rollback",
-        "List or apply local rollback records from prior applies.",
-        "subcommands",
-        "wintune rollback list [--json]\n"
-        "wintune rollback apply <id> [--yes]",
-        "  list                Read-only\n"
-        "  apply <id>          Mutating restore",
-        "0 ok; 2 usage; 10 cancelled; 12 not_found; 20 error"
+        L"blockers",
+        "Apps/files blocking restart or updates",
+        "Apps/files blocking restart or updates (Restart Manager). Read-only.",
+        "no",
+        "wintune blockers [--json]",
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"storage",
+        "Storage reliability / failure-prediction",
+        "Storage reliability / NVMe health hints. Read-only.",
+        "no",
+        "wintune storage [--json]",
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"reliability",
+        "Recent crashes / unexpected shutdowns",
+        "Recent crashes / unexpected shutdowns (WER signals). Read-only.",
+        "no",
+        "wintune reliability [--json]",
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"memory",
+        "Physical RAM, commit charge, hard-fault rate",
+        "Physical RAM, commit, standby/modified lists, hard faults. Read-only.",
+        "no",
+        "wintune memory [--json]",
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"maintenance",
+        "Correlate high load with Defender/WU tasks",
+        "Correlate high load with Defender/WU/optimize tasks. Read-only.",
+        "no",
+        "wintune maintenance [--json] [--samples N] [--interval MS]",
+        "  --json / --samples / --interval",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"apps",
+        "Uninstall advisor (read-only guidance)",
+        "Uninstall advisor (ARP / winget guidance). Never uninstalls.",
+        "no",
+        "wintune apps [--json] [--large]",
+        "  --large             Include large installs\n"
+        "  --json",
+        "0 ok; 2 usage; 20 error"
     },
     {
         L"boot",
+        "Boot/login analysis (arm/disarm can mutate)",
         "Boot/login analysis from event log / ETL (read-only analyze; arm mutates).",
         "subcommands",
         "wintune boot analyze|status [--json]\n"
@@ -135,7 +185,55 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage; 11 access_denied; 12 not_found (no channel); 20 error"
     },
     {
+        L"services",
+        "Show service status and startup type",
+        "List Windows services (SCM). Read-only.",
+        "no",
+        "wintune services [--json] [--running] [--auto] [--stopped] [--failed]",
+        "  --running / --auto / --stopped / --failed\n"
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"power",
+        "Show power plan; optional --set changes it",
+        "Show power plan; optional --set switches to an existing Windows plan.",
+        "subcommands",
+        "wintune power [--json]\n"
+        "wintune power --set balanced|performance|saver [--yes] [--dry-run]",
+        "  (default)           Read-only plan + rates\n"
+        "  --set <plan>        Mutating switch to existing plan\n"
+        "  --yes / --dry-run / --json",
+        "0 ok; 2 usage; 10 cancelled; 20 error"
+    },
+    {
+        L"apply",
+        "Apply a specific allow-listed recommendation",
+        "Apply one allow-listed recommendation by id (confirm or --yes).",
+        "yes",
+        "wintune apply <ID> [target] [--yes] [--dry-run] [--json]",
+        "  <ID>                e.g. WT-POWER-001, WT-STARTUP-DISABLE\n"
+        "  target              Required for startup/task applies\n"
+        "  --yes               Confirm without prompt\n"
+        "  --dry-run/--preview Preview only\n"
+        "  --via-service / --json / --json-errors",
+        "0 ok; 2 usage; 10 cancelled; 11 access_denied; 12 not_found;\n"
+        "13 not_supported (advisory/blocked); 20 error"
+    },
+    {
+        L"rollback",
+        "List or apply local rollback records",
+        "List or apply local rollback records from prior applies.",
+        "subcommands",
+        "wintune rollback list [--json]\n"
+        "wintune rollback apply <id> [--yes]",
+        "  list                Read-only\n"
+        "  apply <id>          Mutating restore",
+        "0 ok; 2 usage; 10 cancelled; 12 not_found; 20 error"
+    },
+    {
         L"service",
+        "Install/manage the WinTune background agent",
         "Install/manage the local WinTune Windows service.",
         "subcommands",
         "wintune service status|install|uninstall|start|stop [--json]",
@@ -145,83 +243,8 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage; 11 access_denied; 12 not_found; 20 error"
     },
     {
-        L"services",
-        "List Windows services (SCM). Read-only.",
-        "no",
-        "wintune services [--json] [--running] [--auto] [--stopped] [--failed]",
-        "  --running / --auto / --stopped / --failed\n"
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"updates",
-        "Windows Update and reboot readiness. Read-only.",
-        "no",
-        "wintune updates [--json]",
-        "  --json",
-        "0 ok; 2 usage; 11 access_denied; 20 error"
-    },
-    {
-        L"blockers",
-        "Apps/files blocking restart or updates (Restart Manager). Read-only.",
-        "no",
-        "wintune blockers [--json]",
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"storage",
-        "Storage reliability / NVMe health hints. Read-only.",
-        "no",
-        "wintune storage [--json]",
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"reliability",
-        "Recent crashes / unexpected shutdowns (WER signals). Read-only.",
-        "no",
-        "wintune reliability [--json]",
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"memory",
-        "Physical RAM, commit, standby/modified lists, hard faults. Read-only.",
-        "no",
-        "wintune memory [--json]",
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"maintenance",
-        "Correlate high load with Defender/WU/optimize tasks. Read-only.",
-        "no",
-        "wintune maintenance [--json] [--samples N] [--interval MS]",
-        "  --json / --samples / --interval",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"apps",
-        "Uninstall advisor (ARP / winget guidance). Never uninstalls.",
-        "no",
-        "wintune apps [--json] [--large]",
-        "  --large             Include large installs\n"
-        "  --json",
-        "0 ok; 2 usage; 20 error"
-    },
-    {
-        L"report",
-        "Write a local performance report file.",
-        "no",
-        "wintune report [--format text|json] [--output PATH]",
-        "  --format text|json\n"
-        "  --output PATH       Destination file\n"
-        "  --samples / --interval",
-        "0 ok; 2 usage; 20 error (writes a local file only; no system change)"
-    },
-    {
         L"tray",
+        "System tray icon (read-only by default)",
         "System tray icon (native Win32). Read-only by default.",
         "no",
         "wintune tray",
@@ -230,6 +253,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"fleet",
+        "Pack multi-host JSON reports into a local ZIP",
         "Pack multi-host JSON reports into a local ZIP. No upload.",
         "no",
         "wintune fleet pack --input DIR [--output PATH]",
@@ -239,6 +263,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"version",
+        "Show version information",
         "Show WinTune version, build, compiler, and arch.",
         "no",
         "wintune version [--verbose] [--log-file PATH]",
@@ -247,6 +272,7 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"help",
+        "Show this help (help <command> for details)",
         "Show general usage or detailed help for one command.",
         "no",
         "wintune help\n"
@@ -256,6 +282,14 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage (unknown command topic)"
     },
 };
+
+static int wt_cli_help_is_mutating(const WT_CliHelpEntry *e)
+{
+    if (e == NULL || e->mutates == NULL) {
+        return 0;
+    }
+    return strcmp(e->mutates, "no") != 0;
+}
 
 static void wt_cli_help_print_common_exits(FILE *out)
 {
@@ -269,8 +303,37 @@ static void wt_cli_help_print_common_exits(FILE *out)
         "  13 not_supported      Blocked, advisory, or unsuitable session\n"
         "  14 timeout            Operation timed out\n"
         "  20 error              General failure\n"
-        "  21 not_implemented    Recognized but not built yet\n",
+        "  21 not_implemented    Reserved\n",
         out);
+}
+
+void wt_cli_help_print_overview(FILE *out)
+{
+    size_t i;
+    if (out == NULL) {
+        return;
+    }
+
+    fputs("Read-only commands:\n", out);
+    for (i = 0; i < sizeof(g_help) / sizeof(g_help[0]); ++i) {
+        if (!wt_cli_help_is_mutating(&g_help[i])) {
+            fprintf(out, "  %-12ls %s\n", g_help[i].name, g_help[i].brief);
+        }
+    }
+
+    fputs("\nCommands that can change the system:\n", out);
+    for (i = 0; i < sizeof(g_help) / sizeof(g_help[0]); ++i) {
+        if (wt_cli_help_is_mutating(&g_help[i])) {
+            fprintf(out, "  %-12ls %s", g_help[i].name, g_help[i].brief);
+            if (strcmp(g_help[i].mutates, "subcommands") == 0) {
+                fputs(" (some subcommands)", out);
+            }
+            fputc('\n', out);
+        }
+    }
+
+    fputs("\nRun 'wintune help <command>' for flags, exits, and mutate detail.\n",
+          out);
 }
 
 int wt_cli_help_topic_known(const wchar_t *topic)

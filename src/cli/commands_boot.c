@@ -242,19 +242,17 @@ static int wt_boot_cmd_analyze(const WT_CliOptions *opts)
                                        "boot analyze requires administrator privileges");
     }
     if (r == WT_ERR_NOT_FOUND) {
-        fprintf(stderr, "wintune: no boot performance data found.\n");
         wt_boot_print_analyze_recovery(r);
         return wt_cli_exit_from_result(
             opts, r, L"boot",
-            "Diagnostic-Performance channel or boot events not found");
+            "no boot performance data found");
     }
     if (r != WT_OK) {
-        fprintf(stderr, "wintune: boot analyze failed (%s)\n",
-                wt_result_to_string(r));
         if (r == WT_ERR_WIN32) {
             wt_boot_print_analyze_recovery(WT_ERR_NOT_FOUND);
         }
-        return wt_cli_exit_from_result(opts, r, L"boot", NULL);
+        return wt_cli_exit_from_result(opts, r, L"boot",
+                                       "boot analyze failed");
     }
 
     if (opts != NULL && opts->json) {

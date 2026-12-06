@@ -13,6 +13,12 @@
 #define WT_PDH_SINGLE_MAX 4
 #define WT_PDH_SINGLE_PATH 192
 
+static WT_Result wt_pdh_fail(PDH_STATUS st)
+{
+    wt_error_set_pdh((unsigned long)st);
+    return WT_ERR_PDH;
+}
+
 static int g_pdh_depth = 0;
 static unsigned g_pdh_generation = 0;
 static PDH_HQUERY g_pdh_tracked[WT_PDH_CACHE_MAX];
@@ -173,14 +179,20 @@ WT_Result wt_pdh_sample_single(const wchar_t *counter_path,
     } else {
         WT_PdhSingleSlot *fresh;
 
-        if (PdhOpenQueryW(NULL, 0, &query) != ERROR_SUCCESS) {
-            return WT_ERR_PDH;
+        {
+            PDH_STATUS ost = PdhOpenQueryW(NULL, 0, &query);
+            if (ost != ERROR_SUCCESS) {
+                return wt_pdh_fail(ost);
+            }
         }
         /* English counter path so this works on localized Windows installs. */
-        if (PdhAddEnglishCounterW(query, counter_path, 0, &counter) !=
-            ERROR_SUCCESS) {
-            PdhCloseQuery(query);
-            return WT_ERR_PDH;
+        {
+            PDH_STATUS ast =
+                PdhAddEnglishCounterW(query, counter_path, 0, &counter);
+            if (ast != ERROR_SUCCESS) {
+                PdhCloseQuery(query);
+                return wt_pdh_fail(ast);
+            }
         }
         fresh = wt_pdh_single_reserve();
         if (fresh != NULL && wcslen(counter_path) < WT_PDH_SINGLE_PATH &&
@@ -195,17 +207,24 @@ WT_Result wt_pdh_sample_single(const wchar_t *counter_path,
     }
 
     /* Rate counters need a baseline collection, a wait, then a second one. */
-    if (PdhCollectQueryData(query) != ERROR_SUCCESS) {
-        goto cleanup;
-    }
-    Sleep(interval_ms);
-    if (PdhCollectQueryData(query) != ERROR_SUCCESS) {
-        goto cleanup;
-    }
-
-    if (PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE, &value_type, &value) !=
-        ERROR_SUCCESS) {
-        goto cleanup;
+    {
+        PDH_STATUS cst = PdhCollectQueryData(query);
+        if (cst != ERROR_SUCCESS) {
+            result = wt_pdh_fail(cst);
+            goto cleanup;
+        }
+        Sleep(interval_ms);
+        cst = PdhCollectQueryData(query);
+        if (cst != ERROR_SUCCESS) {
+            result = wt_pdh_fail(cst);
+            goto cleanup;
+        }
+        cst = PdhGetFormattedCounterValue(counter, PDH_FMT_DOUBLE, &value_type,
+                                          &value);
+        if (cst != ERROR_SUCCESS) {
+            result = wt_pdh_fail(cst);
+            goto cleanup;
+        }
     }
 
     *out_value = value.doubleValue;
@@ -252,7 +271,7 @@ WT_Result wt_pdh_collect_process_cpu(unsigned int interval_ms,
         NULL, NULL, L"Process", NULL, &inst_chars, NULL, &counter_chars,
         PERF_DETAIL_WIZARD, 0);
     if (st != PDH_MORE_DATA && st != ERROR_SUCCESS) {
-        return WT_ERR_PDH;
+        return wt_pdh_fail(st);
     }
 
     wchar_t *inst_buf =
@@ -266,7 +285,7 @@ WT_Result wt_pdh_collect_process_cpu(unsigned int interval_ms,
                              NULL, &counter_chars, PERF_DETAIL_WIZARD, 0);
     if (st != ERROR_SUCCESS) {
         HeapFree(GetProcessHeap(), 0, inst_buf);
-        return WT_ERR_PDH;
+        return wt_pdh_fail(st);
     }
 
     PDH_HQUERY query = NULL;
@@ -296,10 +315,11 @@ WT_Result wt_pdh_collect_process_cpu(unsigned int interval_ms,
                          L"\\Process(%s)\\ID Process", inst);
 
         if (query == NULL) {
-            if (PdhOpenQueryW(NULL, 0, &query) != ERROR_SUCCESS) {
+            PDH_STATUS ost = PdhOpenQueryW(NULL, 0, &query);
+            if (ost != ERROR_SUCCESS) {
                 HeapFree(GetProcessHeap(), 0, slots);
                 HeapFree(GetProcessHeap(), 0, inst_buf);
-                return WT_ERR_PDH;
+                return wt_pdh_fail(ost);
             }
         }
 
@@ -327,12 +347,18 @@ WT_Result wt_pdh_collect_process_cpu(unsigned int interval_ms,
     }
 
     WT_Result result = WT_ERR_PDH;
-    if (PdhCollectQueryData(query) != ERROR_SUCCESS) {
-        goto proc_cpu_cleanup;
-    }
-    Sleep(interval_ms);
-    if (PdhCollectQueryData(query) != ERROR_SUCCESS) {
-        goto proc_cpu_cleanup;
+    {
+        PDH_STATUS cst = PdhCollectQueryData(query);
+        if (cst != ERROR_SUCCESS) {
+            result = wt_pdh_fail(cst);
+            goto proc_cpu_cleanup;
+        }
+        Sleep(interval_ms);
+        cst = PdhCollectQueryData(query);
+        if (cst != ERROR_SUCCESS) {
+            result = wt_pdh_fail(cst);
+            goto proc_cpu_cleanup;
+        }
     }
 
     for (unsigned i = 0; i < slot_count && *out_count < capacity; ++i) {

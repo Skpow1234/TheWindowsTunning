@@ -44,40 +44,12 @@
 
 static void wt_print_usage(void)
 {
-    printf(
-        "WinTune %s - native Windows performance diagnostics\n"
-        "\n"
-        "Usage:\n"
-        "  wintune <command> [options]\n"
-        "\n"
-        "Commands:\n"
-        "  scan        Run a full local performance scan\n"
-        "  top         Show process usage (--page walks the full list)\n"
-        "  tui         Live terminal dashboard\n"
-        "  startup     Show startup entries and estimated impact\n"
-        "  tasks       Scheduled tasks (logon/boot startup impact)\n"
-        "  updates     Windows Update and reboot readiness\n"
-        "  blockers    Apps/files blocking restart or updates\n"
-        "  storage     Storage reliability / failure-prediction (read-only)\n"
-        "  reliability Recent crashes / unexpected shutdowns (WER signals)\n"
-        "  memory      Physical RAM, commit charge, hard-fault rate\n"
-        "  maintenance Correlate high load with Defender/WU/optimize tasks\n"
-        "  apps        Uninstall advisor (read-only ARP / winget guidance)\n"
-        "  boot        Boot/login performance analysis (ETW-backed)\n"
-        "  service     Install/manage the WinTune background agent\n"
-        "  services    Show service status and startup type\n"
-        "  power       Show current power plan and recommendations\n"
-        "  recommend   Generate recommendations without applying them\n"
-        "  apply       Apply a specific recommendation\n"
-        "  report      Write a local performance report\n"
-        "  doctor      scan + recommend + summary (best for normal users)\n"
-        "  tray        System tray icon (native Win32, read-only by default)\n"
-        "  rollback    List or apply rollback records\n"
-        "  fleet       Pack multi-host JSON reports into a local ZIP\n"
-        "  version     Show version information\n"
-        "  help        Show this help (help <command> for flags/exits/mutate)\n"
-        "\n"
-        "Global options:\n"
+    printf("WinTune %s - native Windows performance diagnostics\n\n",
+           WT_VERSION_STRING);
+    fputs("Usage:\n  wintune <command> [options]\n\n", stdout);
+    wt_cli_help_print_overview(stdout);
+    fputs(
+        "\nGlobal options:\n"
         "  --help            Show help (or command help after a command name)\n"
         "  --version         Show version\n"
         "  --verbose         Verbose (INFO) logging\n"
@@ -86,7 +58,7 @@ static void wt_print_usage(void)
         "  --no-color        Disable ANSI colors\n"
         "  --no-unicode      ASCII fallback rendering\n"
         "  --safe-terminal   Conservative rendering for SSH/unknown terminals\n"
-        "  --output <path>   Write output to a file\n"
+        "  --output <path>   Write output to a file (atomic replace)\n"
         "  --input <path>    Input directory (fleet pack)\n"
         "  --yes             Confirm mutating actions (dangerous actions stay blocked)\n"
         "  --dry-run         Preview apply/startup changes without mutating\n"
@@ -102,7 +74,7 @@ static void wt_print_usage(void)
         "  --include-network Opt-in per-process TCP and UDP byte rates (extra overhead; top/tui)\n"
         "  --page <n>        top: 1-based page of the full process list\n"
         "  --page-size <n>   top: rows per page (default 32, max 32)\n",
-        WT_VERSION_STRING);
+        stdout);
 }
 
 static void wt_print_version(void)

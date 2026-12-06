@@ -1,5 +1,6 @@
 #include "system/boot.h"
 
+#include "common/error.h"
 #include "common/log.h"
 #include "platform/paths.h"
 #include "system/services.h"
@@ -649,6 +650,7 @@ WT_Result wt_collect_boot_from_event_log(WT_BootReport *report)
         }
 
         if (query == NULL) {
+            wt_error_set_win32(err);
             if (err == ERROR_ACCESS_DENIED) {
                 return WT_ERR_ACCESS_DENIED;
             }

@@ -1331,7 +1331,7 @@ call, and it sends no machine data.
 The phase-by-phase list is [`milestones.md`](milestones.md). Phases 54–74
 are done; the rest of this range is still planned.
 
-Phases 54–74 are done (`wintune top --page`, process identity, read-only wait chain, per-process GPU time, UDP byte rates, disk latency percentiles, storage temperature and NVMe health, Windows 11 power mode, memory lists, handle and GDI counts, DPC or interrupt source, monitor refresh and HDR, exclusive-mode audio endpoints, Search indexer backlog, Defender real-time status, per-adapter network throughput, short-lived processes, collector timing, PDH query reuse, counter catalog, measured numbers in recommendation reasons). Suggested order inside v4: explanations (75–83), apply
+Phases 54–83 and 121–122 are done (`wintune top --page`, process identity, read-only wait chain, per-process GPU time, UDP byte rates, disk latency percentiles, storage temperature and NVMe health, Windows 11 power mode, memory lists, handle and GDI counts, DPC or interrupt source, monitor refresh and HDR, exclusive-mode audio endpoints, Search indexer backlog, Defender real-time status, per-adapter network throughput, short-lived processes, collector timing, PDH query reuse, counter catalog, measured numbers in recommendation reasons, clearer explanations, help sections, error next-steps, atomic `--output`, dead CLI branch removed). Suggested order inside v4: apply
 (84–97), history (98–105), TUI (106–115), CLI (116–124), service (125–132),
 boot (133–140), fleet (141–148), release (149–157).
 

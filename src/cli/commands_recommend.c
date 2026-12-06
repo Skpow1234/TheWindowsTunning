@@ -1,4 +1,5 @@
 #include "cli/commands_recommend.h"
+#include "cli/cli_exit.h"
 #include "cli/cli_output.h"
 #include "core/scan.h"
 #include "core/recommendations.h"
@@ -29,14 +30,13 @@ int wt_cmd_recommend(const WT_CliOptions *opts)
 
     report = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
     if (report == NULL) {
-        fprintf(stderr, "wintune: out of memory\n");
-        return 1;
+        return wt_cli_exit_from_result(opts, WT_ERR_OUT_OF_MEMORY, L"recommend",
+                                       "Out of memory.");
     }
     r = wt_run_scan(&scan_opts, report);
     if (r != WT_OK) {
         free(report);
-        fprintf(stderr, "wintune: scan failed (%s)\n", wt_result_to_string(r));
-        return 1;
+        return wt_cli_exit_from_result(opts, r, L"recommend", "Scan failed.");
     }
 
     if (report->updates_ok) {
@@ -46,8 +46,8 @@ int wt_cmd_recommend(const WT_CliOptions *opts)
     recs = (WT_RecommendationList *)malloc(sizeof(*recs));
     if (recs == NULL) {
         free(report);
-        fprintf(stderr, "wintune: out of memory\n");
-        return 1;
+        return wt_cli_exit_from_result(opts, WT_ERR_OUT_OF_MEMORY, L"recommend",
+                                       "Out of memory.");
     }
     wt_generate_recommendations(report, recs);
 

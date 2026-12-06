@@ -30,6 +30,36 @@ int main(void)
     expect_true(wt_cli_help_print_command(NULL, L"scan") == 2, "null out");
     expect_true(wt_cli_help_print_command(stdout, L"nope") == 2, "unknown print");
 
+    {
+        char opath[MAX_PATH];
+        FILE *of = NULL;
+        DWORD olen = GetTempPathA((DWORD)sizeof(opath), opath);
+        expect_true(olen > 0 && olen < sizeof(opath), "overview temp path");
+        if (olen > 0 && olen < sizeof(opath)) {
+            strncat_s(opath, sizeof(opath), "wintune-help-overview.txt",
+                      _TRUNCATE);
+            if (fopen_s(&of, opath, "wb") == 0 && of != NULL) {
+                wt_cli_help_print_overview(of);
+                fclose(of);
+                if (fopen_s(&of, opath, "rb") == 0 && of != NULL) {
+                    n = fread(buf, 1, sizeof(buf) - 1, of);
+                    buf[n] = '\0';
+                    fclose(of);
+                    expect_true(strstr(buf, "Read-only commands:") != NULL,
+                                "overview read-only section");
+                    expect_true(
+                        strstr(buf, "Commands that can change the system:") !=
+                            NULL,
+                        "overview mutating section");
+                    expect_true(strstr(buf, "scan") != NULL, "overview has scan");
+                    expect_true(strstr(buf, "apply") != NULL,
+                                "overview has apply");
+                }
+            }
+            DeleteFileA(opath);
+        }
+    }
+
     tmp_len = GetTempPathA((DWORD)sizeof(path), path);
     expect_true(tmp_len > 0 && tmp_len < sizeof(path), "temp path");
     if (tmp_len > 0 && tmp_len < sizeof(path)) {
