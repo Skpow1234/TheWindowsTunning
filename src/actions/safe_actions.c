@@ -582,20 +582,35 @@ static const WT_StartupEntry *wt_startup_find_entry(const wchar_t *id,
     return NULL;
 }
 
-static const WT_ScheduledTask *wt_task_find_entry(const wchar_t *id)
+/* Copies the matching task into `out`. Returns 1 on success. */
+static int wt_task_find_entry(const wchar_t *id, WT_ScheduledTask *out)
 {
-    static WT_ScheduledTask tasks[WT_MAX_SCHEDULED_TASKS];
+    WT_ScheduledTask *tasks;
     size_t count = 0;
+    size_t i;
+
+    if (out == NULL) {
+        return 0;
+    }
+    tasks = (WT_ScheduledTask *)malloc(sizeof(WT_ScheduledTask) *
+                                       WT_MAX_SCHEDULED_TASKS);
+    if (tasks == NULL) {
+        return 0;
+    }
     if (wt_collect_scheduled_tasks(tasks, WT_MAX_SCHEDULED_TASKS, &count,
                                    WT_TASK_FILTER_ALL) != WT_OK) {
-        return NULL;
+        free(tasks);
+        return 0;
     }
-    for (size_t i = 0; i < count; ++i) {
+    for (i = 0; i < count; ++i) {
         if (_wcsicmp(tasks[i].id, id) == 0) {
-            return &tasks[i];
+            *out = tasks[i];
+            free(tasks);
+            return 1;
         }
     }
-    return NULL;
+    free(tasks);
+    return 0;
 }
 
 WT_Result wt_action_set_startup_delay(const wchar_t *id,
@@ -705,14 +720,14 @@ WT_Result wt_action_set_task_enabled(const wchar_t *id,
         return WT_ERR_INVALID_ARGUMENT;
     }
 
-    const WT_ScheduledTask *task = wt_task_find_entry(id);
-    if (task == NULL) {
+    WT_ScheduledTask task;
+    if (!wt_task_find_entry(id, &task)) {
         StringCchPrintfA(msg, msg_cap,
                          "No scheduled task with id '%ls'. "
                          "List ids with 'wintune tasks list'.", id);
         return WT_ERR_NOT_FOUND;
     }
-    if (wt_task_is_protected(task)) {
+    if (wt_task_is_protected(&task)) {
         StringCchPrintfA(msg, msg_cap,
                          "Refusing to change a protected Microsoft/security task.");
         return WT_ERR_NOT_SUPPORTED;
@@ -723,15 +738,15 @@ WT_Result wt_action_set_task_enabled(const wchar_t *id,
         return WT_ERR_INVALID_ARGUMENT;
     }
 
-    if ((enable && task->enabled) || (!enable && !task->enabled)) {
+    if ((enable && task.enabled) || (!enable && !task.enabled)) {
         StringCchPrintfA(msg, msg_cap, "Task '%ls' is already %s.",
-                         task->name, enable ? "enabled" : "disabled");
+                         task.name, enable ? "enabled" : "disabled");
         return WT_OK;
     }
 
     char prompt[320];
     StringCchPrintfA(prompt, sizeof(prompt), "%s scheduled task '%ls'?",
-                     enable ? "Enable" : "Disable", task->name);
+                     enable ? "Enable" : "Disable", task.name);
     if (!wt_action_confirm(prompt, assume_yes)) {
         StringCchPrintfA(msg, msg_cap, "Cancelled. Task unchanged.");
         return WT_ERR_CANCELLED;
@@ -749,21 +764,21 @@ WT_Result wt_action_set_task_enabled(const wchar_t *id,
     StringCchCopyW(rec.action_type, ARRAYSIZE(rec.action_type), L"task_enabled");
     StringCchCopyW(rec.action_id, ARRAYSIZE(rec.action_id), id);
     StringCchPrintfW(rec.description, ARRAYSIZE(rec.description),
-                     L"Task '%s': %s -> %s", task->name,
-                     task->enabled ? L"enabled" : L"disabled",
+                     L"Task '%s': %s -> %s", task.name,
+                     task.enabled ? L"enabled" : L"disabled",
                      enable ? L"enabled" : L"disabled");
     StringCchPrintfW(rec.previous_value, ARRAYSIZE(rec.previous_value),
-                     L"%s|%s", path, task->enabled ? L"1" : L"0");
+                     L"%s|%s", path, task.enabled ? L"1" : L"0");
     StringCchPrintfW(rec.new_value, ARRAYSIZE(rec.new_value),
                      L"%s|%s", path, enable ? L"1" : L"0");
 
     WT_Result rr = wt_rollback_write(&rec);
     if (rr == WT_OK) {
         StringCchPrintfA(msg, msg_cap, "Task '%ls' %s. Rollback id: %ls",
-                         task->name, enable ? "enabled" : "disabled", rec.id);
+                         task.name, enable ? "enabled" : "disabled", rec.id);
     } else {
         StringCchPrintfA(msg, msg_cap, "Task '%ls' %s. (rollback not saved)",
-                         task->name, enable ? "enabled" : "disabled");
+                         task.name, enable ? "enabled" : "disabled");
     }
     return WT_OK;
 }
@@ -780,22 +795,22 @@ WT_Result wt_action_set_task_delay(const wchar_t *id,
         return WT_ERR_INVALID_ARGUMENT;
     }
 
-    const WT_ScheduledTask *task = wt_task_find_entry(id);
-    if (task == NULL) {
+    WT_ScheduledTask task;
+    if (!wt_task_find_entry(id, &task)) {
         StringCchPrintfA(msg, msg_cap,
                          "No scheduled task with id '%ls'. "
                          "List ids with 'wintune tasks list'.", id);
         return WT_ERR_NOT_FOUND;
     }
-    if (wt_task_is_protected(task)) {
+    if (wt_task_is_protected(&task)) {
         StringCchPrintfA(msg, msg_cap,
                          "Refusing to change a protected Microsoft/security task.");
         return WT_ERR_NOT_SUPPORTED;
     }
-    if (task->trigger_kind != WT_TASK_TRIGGER_LOGON) {
+    if (task.trigger_kind != WT_TASK_TRIGGER_LOGON) {
         StringCchPrintfA(msg, msg_cap,
                          "Task '%ls' has no logon trigger; delay applies to "
-                         "logon-triggered tasks only.", task->name);
+                         "logon-triggered tasks only.", task.name);
         return WT_ERR_NOT_SUPPORTED;
     }
 
@@ -807,7 +822,7 @@ WT_Result wt_action_set_task_delay(const wchar_t *id,
     char prompt[384];
     StringCchPrintfA(prompt, sizeof(prompt),
                      "Delay logon task '%ls' by %lu seconds?",
-                     task->name, delay_seconds);
+                     task.name, delay_seconds);
     if (!wt_action_confirm(prompt, assume_yes)) {
         StringCchPrintfA(msg, msg_cap, "Cancelled. Task unchanged.");
         return WT_ERR_CANCELLED;
@@ -825,9 +840,9 @@ WT_Result wt_action_set_task_delay(const wchar_t *id,
     StringCchCopyW(rec.action_type, ARRAYSIZE(rec.action_type), L"task_delay");
     StringCchCopyW(rec.action_id, ARRAYSIZE(rec.action_id), id);
     StringCchPrintfW(rec.description, ARRAYSIZE(rec.description),
-                     L"Task delay '%s': %lu s", task->name, delay_seconds);
+                     L"Task delay '%s': %lu s", task.name, delay_seconds);
     StringCchPrintfW(rec.previous_value, ARRAYSIZE(rec.previous_value),
-                     L"%s|delay:%lu", path, task->delay_seconds);
+                     L"%s|delay:%lu", path, task.delay_seconds);
     StringCchPrintfW(rec.new_value, ARRAYSIZE(rec.new_value),
                      L"%s|delay:%lu", path, delay_seconds);
 
@@ -835,11 +850,11 @@ WT_Result wt_action_set_task_delay(const wchar_t *id,
     if (rr == WT_OK) {
         StringCchPrintfA(msg, msg_cap,
                          "Task '%ls' logon delay set to %lu s. Rollback id: %ls",
-                         task->name, delay_seconds, rec.id);
+                         task.name, delay_seconds, rec.id);
     } else {
         StringCchPrintfA(msg, msg_cap,
                          "Task '%ls' logon delay set to %lu s. (rollback not saved)",
-                         task->name, delay_seconds);
+                         task.name, delay_seconds);
     }
     return WT_OK;
 }

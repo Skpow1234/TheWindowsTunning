@@ -1469,22 +1469,32 @@ static void wt_check_updates(const WT_ScanReport *rep, WT_RecommendationList *ou
 
 static void wt_check_blockers(const WT_ScanReport *rep, WT_RecommendationList *out)
 {
+    WT_BlockerReport *blockers;
+    WT_Recommendation *r;
+
     if (!rep->updates_ok || !rep->updates.reboot_required) {
         return;
     }
 
-    WT_BlockerReport blockers;
-    wt_blocker_report_init(&blockers);
-    if (wt_collect_blockers(&blockers) != WT_OK) {
+    /* ~300 KB — keep off the stack (default 1 MB process stack). */
+    blockers = (WT_BlockerReport *)malloc(sizeof(*blockers));
+    if (blockers == NULL) {
         return;
     }
-    if (blockers.process_blocker_count == 0 &&
-        blockers.locked_file_count == 0) {
+    wt_blocker_report_init(blockers);
+    if (wt_collect_blockers(blockers) != WT_OK) {
+        free(blockers);
+        return;
+    }
+    if (blockers->process_blocker_count == 0 &&
+        blockers->locked_file_count == 0) {
+        free(blockers);
         return;
     }
 
-    WT_Recommendation *r = wt_rec_add(out);
+    r = wt_rec_add(out);
     if (r == NULL) {
+        free(blockers);
         return;
     }
     wt_str_set(r->id, sizeof(r->id), "WT-BLOCKER-001");
@@ -1494,7 +1504,7 @@ static void wt_check_blockers(const WT_ScanReport *rep, WT_RecommendationList *o
              "WinTune detected %lu application(s) with shutdown blocks and "
              "%lu locked file path(s). These can prevent Windows Update or "
              "servicing from completing until they are closed.",
-             blockers.process_blocker_count, blockers.locked_file_count);
+             blockers->process_blocker_count, blockers->locked_file_count);
     wt_str_set(r->action, sizeof(r->action), "wintune blockers");
     r->severity = WT_SEVERITY_MEDIUM;
     r->risk = WT_RISK_NONE;
@@ -1503,6 +1513,7 @@ static void wt_check_blockers(const WT_ScanReport *rep, WT_RecommendationList *o
     r->confidence_percent = 85;
     wt_str_set(r->confidence_basis, sizeof(r->confidence_basis),
                "Restart Manager shutdown blocks / locked files");
+    free(blockers);
 }
 
 static int wt_startup_is_systemish(const WT_StartupEntry *e)
@@ -1581,7 +1592,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
                                      WT_RecommendationList *out,
                                      wchar_t *suppress_image, size_t suppress_cap)
 {
-    WT_StartupEntry entries[WT_MAX_STARTUP_ENTRIES];
+    WT_StartupEntry *entries;
     size_t count = 0;
     size_t best = (size_t)-1;
     size_t i;
@@ -1590,7 +1601,15 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
     if (suppress_image != NULL && suppress_cap > 0) {
         suppress_image[0] = L'\0';
     }
-    if (wt_collect_startup_entries(entries, ARRAYSIZE(entries), &count) != WT_OK) {
+    /* ~686 KB — heap to avoid default 1 MB stack overflow with scan report. */
+    entries = (WT_StartupEntry *)malloc(sizeof(WT_StartupEntry) *
+                                        WT_MAX_STARTUP_ENTRIES);
+    if (entries == NULL) {
+        return;
+    }
+    if (wt_collect_startup_entries(entries, WT_MAX_STARTUP_ENTRIES, &count) !=
+        WT_OK) {
+        free(entries);
         return;
     }
     if (report != NULL && report->boot_ok) {
@@ -1632,6 +1651,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
     }
 
     if (best == (size_t)-1) {
+        free(entries);
         return;
     }
 
@@ -1651,6 +1671,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
 
         r = wt_rec_add(out);
         if (r == NULL) {
+            free(entries);
             return;
         }
         wt_str_set(r->id, sizeof(r->id), "WT-STARTUP-002");
@@ -1712,16 +1733,25 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
             (void)wt_identity_image_key(e->command, suppress_image, suppress_cap);
         }
     }
+    free(entries);
 }
 
 static void wt_check_task_actions(const WT_ScanReport *report,
                                   WT_RecommendationList *out,
                                   const wchar_t *suppress_image)
 {
-    WT_ScheduledTask tasks[WT_MAX_SCHEDULED_TASKS];
+    WT_ScheduledTask *tasks;
     size_t count = 0;
-    if (wt_collect_scheduled_tasks(tasks, ARRAYSIZE(tasks), &count,
+
+    /* ~677 KB — heap to avoid stacking with scan + startup buffers. */
+    tasks = (WT_ScheduledTask *)malloc(sizeof(WT_ScheduledTask) *
+                                       WT_MAX_SCHEDULED_TASKS);
+    if (tasks == NULL) {
+        return;
+    }
+    if (wt_collect_scheduled_tasks(tasks, WT_MAX_SCHEDULED_TASKS, &count,
                                    WT_TASK_FILTER_LOGON) != WT_OK) {
+        free(tasks);
         return;
     }
     if (report != NULL && report->boot_ok) {
@@ -1809,6 +1839,7 @@ static void wt_check_task_actions(const WT_ScanReport *report,
         wt_rec_set_impact_basis(r, report, t->measured_available);
         break;
     }
+    free(tasks);
 }
 
 static void wt_check_uninstall(const WT_ScanReport *report,

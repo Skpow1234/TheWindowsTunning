@@ -6,6 +6,7 @@
 #include "output/json.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <wchar.h>
 
 static int wt_report_use_json(const WT_CliOptions *opts)
@@ -60,26 +61,42 @@ int wt_cmd_report(const WT_CliOptions *opts)
         (opts != NULL && opts->interval_ms > 0) ? (unsigned int)opts->interval_ms : 0;
     scan_opts.top_limit = 15;
 
-    WT_ScanReport report;
-    WT_Result r = wt_run_scan(&scan_opts, &report);
+    WT_ScanReport *report = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
+    WT_RecommendationList *recs;
+    WT_Result r;
+    FILE *opened = NULL;
+    FILE *out;
+
+    if (report == NULL) {
+        fprintf(stderr, "wintune: out of memory\n");
+        return 1;
+    }
+    r = wt_run_scan(&scan_opts, report);
     if (r != WT_OK) {
+        free(report);
         fprintf(stderr, "wintune: scan failed (%s)\n", wt_result_to_string(r));
         return 1;
     }
 
-    WT_RecommendationList recs;
-    wt_generate_recommendations(&report, &recs);
+    recs = (WT_RecommendationList *)malloc(sizeof(*recs));
+    if (recs == NULL) {
+        free(report);
+        fprintf(stderr, "wintune: out of memory\n");
+        return 1;
+    }
+    wt_generate_recommendations(report, recs);
 
-    FILE *opened = NULL;
-    FILE *out = wt_report_open_output(opts, &opened);
+    out = wt_report_open_output(opts, &opened);
     if (out == NULL) {
+        free(recs);
+        free(report);
         return 1;
     }
 
     if (json_mode) {
-        wt_print_scan_report_json(&report, &recs, out);
+        wt_print_scan_report_json(report, recs, out);
     } else {
-        wt_print_performance_report_text(out, &report, &recs);
+        wt_print_performance_report_text(out, report, recs);
     }
 
     if (opened != NULL && opts->output_path != NULL &&
@@ -90,5 +107,7 @@ int wt_cmd_report(const WT_CliOptions *opts)
         fclose(opened);
     }
 
+    free(recs);
+    free(report);
     return 0;
 }

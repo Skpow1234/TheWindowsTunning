@@ -8,6 +8,7 @@
 #include "system/boot.h"
 #include "system/file_identity.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
 #include <windows.h>
@@ -226,17 +227,45 @@ void wt_json_string(WT_JsonWriter *w, const char *utf8)
 
 void wt_json_wstring(WT_JsonWriter *w, const wchar_t *ws)
 {
-    char buffer[1024];
+    char stack_buf[1024];
+    char *heap_buf = NULL;
+    char *utf8 = stack_buf;
+    int needed;
+    int n;
+
     if (ws == NULL) {
         ws = L"";
     }
-    int n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, buffer, sizeof(buffer),
-                                NULL, NULL);
+    needed = WideCharToMultiByte(CP_UTF8, 0, ws, -1, NULL, 0, NULL, NULL);
+    if (needed <= 0) {
+        wt_json_value_prefix(w);
+        wt_json_write_escaped(w, "");
+        return;
+    }
+    if (needed > (int)sizeof(stack_buf)) {
+        heap_buf = (char *)malloc((size_t)needed);
+        if (heap_buf == NULL) {
+            /* Fall back to truncated stack convert rather than dropping output. */
+            n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, stack_buf,
+                                    (int)sizeof(stack_buf), NULL, NULL);
+            if (n <= 0) {
+                stack_buf[0] = '\0';
+            } else {
+                stack_buf[sizeof(stack_buf) - 1] = '\0';
+            }
+            wt_json_value_prefix(w);
+            wt_json_write_escaped(w, stack_buf);
+            return;
+        }
+        utf8 = heap_buf;
+    }
+    n = WideCharToMultiByte(CP_UTF8, 0, ws, -1, utf8, needed, NULL, NULL);
     if (n <= 0) {
-        buffer[0] = '\0';
+        utf8[0] = '\0';
     }
     wt_json_value_prefix(w);
-    wt_json_write_escaped(w, buffer);
+    wt_json_write_escaped(w, utf8);
+    free(heap_buf);
 }
 
 void wt_json_uint64(WT_JsonWriter *w, unsigned long long value)

@@ -3,6 +3,7 @@
 #include "output/json.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 static const wchar_t *wt_blocker_kind_label(WT_BlockerKind kind)
 {
@@ -91,19 +92,30 @@ static void wt_print_blockers_text(const WT_BlockerReport *r)
 
 int wt_cmd_blockers(const WT_CliOptions *opts)
 {
-    WT_BlockerReport report;
-    WT_Result r = wt_collect_blockers(&report);
+    WT_BlockerReport *report;
+    WT_Result r;
+    int rc = 0;
+
+    /* ~300 KB — keep off the stack (default 1 MB process stack). */
+    report = (WT_BlockerReport *)malloc(sizeof(*report));
+    if (report == NULL) {
+        fprintf(stderr, "wintune: out of memory\n");
+        return 1;
+    }
+
+    r = wt_collect_blockers(report);
     if (r != WT_OK) {
         fprintf(stderr, "wintune: blockers collection failed (%s)\n",
                 wt_result_to_string(r));
+        free(report);
         return 1;
     }
 
     if (opts != NULL && opts->json) {
-        wt_print_blockers_json(&report, stdout);
-        return 0;
+        wt_print_blockers_json(report, stdout);
+    } else {
+        wt_print_blockers_text(report);
     }
-
-    wt_print_blockers_text(&report);
-    return 0;
+    free(report);
+    return rc;
 }

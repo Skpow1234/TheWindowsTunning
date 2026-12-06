@@ -8,6 +8,7 @@
 #include "system/maintenance.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 static void wt_print_maintenance_text(const WT_MaintenanceReport *r)
@@ -71,7 +72,7 @@ int wt_cmd_maintenance(const WT_CliOptions *opts)
 {
     WT_MaintenanceReport report;
     WT_ScanOptions scan_opts;
-    WT_ScanReport scan;
+    WT_ScanReport *scan;
     unsigned samples = 3;
     unsigned interval = 1000;
     WT_Result r;
@@ -89,8 +90,15 @@ int wt_cmd_maintenance(const WT_CliOptions *opts)
     scan_opts.cpu_sample_ms = interval;
     scan_opts.top_limit = 25;
 
-    r = wt_run_scan(&scan_opts, &scan);
+    scan = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
+    if (scan == NULL) {
+        return wt_cli_exit_from_result(opts, WT_ERR_OUT_OF_MEMORY, L"maintenance",
+                                       "Out of memory.");
+    }
+
+    r = wt_run_scan(&scan_opts, scan);
     if (r != WT_OK) {
+        free(scan);
         wt_maintenance_init(&report);
         (void)wt_maintenance_from_scan(&report, NULL);
         if (report.hit_count == 0) {
@@ -99,7 +107,8 @@ int wt_cmd_maintenance(const WT_CliOptions *opts)
                 "Could not collect maintenance overlap signals.");
         }
     } else {
-        (void)wt_maintenance_from_scan(&report, &scan);
+        (void)wt_maintenance_from_scan(&report, scan);
+        free(scan);
     }
 
     if (opts != NULL && opts->json) {

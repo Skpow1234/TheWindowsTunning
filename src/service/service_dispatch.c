@@ -211,40 +211,50 @@ WT_Result wt_service_run_scan_and_cache(void)
     opts.sample_count = policy.sample_count;
     opts.top_limit = policy.top_process_limit;
 
-    WT_ScanWriteCtx ctx;
-    memset(&ctx, 0, sizeof(ctx));
-
-    WT_Result r = wt_run_scan(&opts, &ctx.report);
-    if (r != WT_OK) {
-        return r;
-    }
-    wt_generate_recommendations(&ctx.report, &ctx.recs);
-    ctx.include_recs = 1;
-
+    WT_ScanWriteCtx *ctx = (WT_ScanWriteCtx *)malloc(sizeof(*ctx));
+    WT_Result r;
     char *json = NULL;
     size_t json_len = 0;
-    r = wt_service_write_json_to_buffer(wt_service_scan_writer, &ctx, &json,
+
+    if (ctx == NULL) {
+        return WT_ERR_OUT_OF_MEMORY;
+    }
+    memset(ctx, 0, sizeof(*ctx));
+
+    r = wt_run_scan(&opts, &ctx->report);
+    if (r != WT_OK) {
+        free(ctx);
+        return r;
+    }
+    wt_generate_recommendations(&ctx->report, &ctx->recs);
+    ctx->include_recs = 1;
+
+    r = wt_service_write_json_to_buffer(wt_service_scan_writer, ctx, &json,
                                         &json_len);
     if (r != WT_OK) {
+        free(ctx);
         return r;
     }
 
-    wchar_t path[MAX_PATH];
-    r = wt_paths_last_scan_file(path, ARRAYSIZE(path));
-    if (r == WT_OK) {
-        wchar_t dir[MAX_PATH];
-        if (wt_paths_program_data_dir(dir, ARRAYSIZE(dir)) == WT_OK) {
-            (void)wt_paths_ensure_dir(dir);
-        }
-        (void)wt_service_policy_rotate_last_scan(&policy);
-        FILE *f = NULL;
-        if (_wfopen_s(&f, path, L"wb") == 0 && f != NULL) {
-            fwrite(json, 1, json_len, f);
-            fclose(f);
+    {
+        wchar_t path[MAX_PATH];
+        r = wt_paths_last_scan_file(path, ARRAYSIZE(path));
+        if (r == WT_OK) {
+            wchar_t dir[MAX_PATH];
+            if (wt_paths_program_data_dir(dir, ARRAYSIZE(dir)) == WT_OK) {
+                (void)wt_paths_ensure_dir(dir);
+            }
+            (void)wt_service_policy_rotate_last_scan(&policy);
+            FILE *f = NULL;
+            if (_wfopen_s(&f, path, L"wb") == 0 && f != NULL) {
+                fwrite(json, 1, json_len, f);
+                fclose(f);
+            }
         }
     }
 
     free(json);
+    free(ctx);
     return WT_OK;
 }
 
@@ -341,22 +351,28 @@ WT_Result wt_service_handle_request(const char *request_json,
             scan_opts.cpu_sample_ms = (unsigned int)interval;
         }
 
-        WT_ScanWriteCtx ctx;
-        memset(&ctx, 0, sizeof(ctx));
-        WT_Result r = wt_run_scan(&scan_opts, &ctx.report);
+        WT_ScanWriteCtx *ctx = (WT_ScanWriteCtx *)malloc(sizeof(*ctx));
+        WT_Result r;
+        if (ctx == NULL) {
+            return wt_service_make_error("out of memory", resp_out, resp_len);
+        }
+        memset(ctx, 0, sizeof(*ctx));
+        r = wt_run_scan(&scan_opts, &ctx->report);
         if (r != WT_OK) {
+            free(ctx);
             return wt_service_make_error("scan failed", resp_out, resp_len);
         }
 
-        ctx.include_recs = (strcmp(cmd, "doctor") == 0) ? 1 : 0;
-        ctx.doctor_summary = (strcmp(cmd, "doctor") == 0) ? 1 : 0;
-        ctx.text_format = wt_json_wants_text_format(request_json) ? 1 : 0;
-        if (ctx.include_recs) {
-            wt_generate_recommendations(&ctx.report, &ctx.recs);
+        ctx->include_recs = (strcmp(cmd, "doctor") == 0) ? 1 : 0;
+        ctx->doctor_summary = (strcmp(cmd, "doctor") == 0) ? 1 : 0;
+        ctx->text_format = wt_json_wants_text_format(request_json) ? 1 : 0;
+        if (ctx->include_recs) {
+            wt_generate_recommendations(&ctx->report, &ctx->recs);
         }
 
-        r = wt_service_write_json_to_buffer(wt_service_scan_writer, &ctx,
+        r = wt_service_write_json_to_buffer(wt_service_scan_writer, ctx,
                                             resp_out, resp_len);
+        free(ctx);
         if (r == WT_OK) {
             (void)wt_service_run_scan_and_cache();
         }

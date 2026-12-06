@@ -17,6 +17,7 @@
 #include "common/error.h"
 #include "common/log.h"
 
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 
@@ -610,21 +611,30 @@ WT_Result wt_run_scan(const WT_ScanOptions *opts, WT_ScanReport *report)
     report->scan_sample_interval_ms = sample_interval_ms;
 
     WT_Result result = WT_OK;
-    WT_ScanReport sample;
+    WT_ScanReport *sample;
+
+    /* Second ~186 KB report on the heap so multi-sample scans do not stack
+     * two full reports on the default 1 MB thread stack. */
+    sample = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
+    if (sample == NULL) {
+        return WT_ERR_OUT_OF_MEMORY;
+    }
+
     wt_pdh_cache_begin();
     for (unsigned int i = 0; i < sample_count; ++i) {
-        wt_scan_report_init(&sample);
-        WT_Result r = wt_run_scan_once(opts, &sample);
+        wt_scan_report_init(sample);
+        WT_Result r = wt_run_scan_once(opts, sample);
         if (r != WT_OK) {
             result = r;
             break;
         }
-        wt_scan_merge_sample(report, &sample, i, sample_count);
+        wt_scan_merge_sample(report, sample, i, sample_count);
         if (i + 1 < sample_count) {
             Sleep(sample_interval_ms);
         }
     }
     wt_pdh_cache_end();
+    free(sample);
 
     return result;
 }

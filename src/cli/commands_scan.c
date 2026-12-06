@@ -10,6 +10,7 @@
 #include "cli/exit_codes.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 int wt_cmd_scan(const WT_CliOptions *opts)
 {
@@ -64,18 +65,33 @@ int wt_cmd_scan(const WT_CliOptions *opts)
             : 0;
     scan_opts.top_limit = 10;
 
-    WT_ScanReport report;
-    WT_Result r = wt_run_scan(&scan_opts, &report);
+    WT_ScanReport *report = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
+    WT_RecommendationList *recs = NULL;
+    WT_Result r;
+    int want_recs;
+    const WT_RecommendationList *recs_ptr;
+
+    if (report == NULL) {
+        return wt_cli_exit_from_result(opts, WT_ERR_OUT_OF_MEMORY, L"scan",
+                                       "Out of memory.");
+    }
+    r = wt_run_scan(&scan_opts, report);
     if (r != WT_OK) {
+        free(report);
         return wt_cli_exit_from_result(opts, r, L"scan", "Scan failed.");
     }
 
-    WT_RecommendationList recs;
-    int want_recs = (opts == NULL || !opts->no_recommendations);
+    want_recs = (opts == NULL || !opts->no_recommendations);
     if (want_recs) {
-        wt_generate_recommendations(&report, &recs);
+        recs = (WT_RecommendationList *)malloc(sizeof(*recs));
+        if (recs == NULL) {
+            free(report);
+            return wt_cli_exit_from_result(opts, WT_ERR_OUT_OF_MEMORY, L"scan",
+                                           "Out of memory.");
+        }
+        wt_generate_recommendations(report, recs);
     }
-    const WT_RecommendationList *recs_ptr = want_recs ? &recs : NULL;
+    recs_ptr = want_recs ? recs : NULL;
 
     if (opts != NULL && opts->json) {
         FILE *out = stdout;
@@ -83,6 +99,8 @@ int wt_cmd_scan(const WT_CliOptions *opts)
         if (opts->output_path != NULL) {
             if (_wfopen_s(&opened, opts->output_path, L"wb") != 0
                     || opened == NULL) {
+                free(recs);
+                free(report);
                 return wt_cli_exit_from_result(
                     opts, WT_ERR_WIN32, L"scan",
                     "Could not open output file.");
@@ -91,14 +109,18 @@ int wt_cmd_scan(const WT_CliOptions *opts)
         }
 
         wt_cli_configure_json_output(opts);
-        wt_print_scan_report_json(&report, recs_ptr, out);
+        wt_print_scan_report_json(report, recs_ptr, out);
 
         if (opened != NULL) {
             fclose(opened);
         }
+        free(recs);
+        free(report);
         return WT_EXIT_OK;
     }
 
-    wt_print_scan_report_text(&report, recs_ptr);
+    wt_print_scan_report_text(report, recs_ptr);
+    free(recs);
+    free(report);
     return WT_EXIT_OK;
 }

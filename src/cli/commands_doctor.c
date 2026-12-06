@@ -10,6 +10,7 @@
 #include "cli/cli.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 
 static void wt_print_doctor_summary(const WT_RecommendationList *recs)
 {
@@ -97,38 +98,56 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
             : 0;
     scan_opts.top_limit = 10;
 
-    WT_ScanReport report;
-    WT_Result r = wt_run_scan(&scan_opts, &report);
+    WT_ScanReport *report = (WT_ScanReport *)malloc(sizeof(WT_ScanReport));
+    WT_RecommendationList *recs;
+    WT_DoctorPlan plan;
+    WT_Result r;
+    int plan_only;
+
+    if (report == NULL) {
+        fprintf(stderr, "wintune: out of memory\n");
+        return 1;
+    }
+    r = wt_run_scan(&scan_opts, report);
     if (r != WT_OK) {
+        free(report);
         fprintf(stderr, "wintune: scan failed (%s)\n", wt_result_to_string(r));
         return 1;
     }
 
-    if (report.updates_ok) {
-        (void)wt_search_pending_updates(&report.updates);
+    if (report->updates_ok) {
+        (void)wt_search_pending_updates(&report->updates);
     }
 
-    WT_RecommendationList recs;
-    wt_generate_recommendations(&report, &recs);
+    recs = (WT_RecommendationList *)malloc(sizeof(*recs));
+    if (recs == NULL) {
+        free(report);
+        fprintf(stderr, "wintune: out of memory\n");
+        return 1;
+    }
+    wt_generate_recommendations(report, recs);
 
-    WT_DoctorPlan plan;
-    wt_doctor_plan_build(&recs, &plan);
+    wt_doctor_plan_build(recs, &plan);
 
-    int plan_only = (opts != NULL && opts->plan);
+    plan_only = (opts != NULL && opts->plan);
 
     if (opts != NULL && opts->json) {
         if (plan_only) {
             wt_doctor_plan_print_json(stdout, &plan);
         } else {
-            wt_print_scan_report_json(&report, &recs, stdout);
+            wt_print_scan_report_json(report, recs, stdout);
         }
+        free(recs);
+        free(report);
         return 0;
     }
 
     if (!plan_only) {
-        wt_print_scan_report_text(&report, &recs);
-        wt_print_doctor_summary(&recs);
+        wt_print_scan_report_text(report, recs);
+        wt_print_doctor_summary(recs);
     }
     wt_doctor_plan_print_text(stdout, &plan);
+    free(recs);
+    free(report);
     return 0;
 }

@@ -356,6 +356,10 @@ static WT_Result wt_rel_scan_channel(WT_ReliabilityReport *r,
             free(xml);
             EvtClose(events[i]);
         }
+        /* Close any handles left when max_scan stopped the batch early. */
+        for (; i < returned; ++i) {
+            EvtClose(events[i]);
+        }
     }
     EvtClose(query);
     return WT_OK;
