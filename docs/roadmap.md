@@ -108,7 +108,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 76 | Doctor groups (measured / advisory / applyable) | Done |
 | 77 | Doctor next command | Done |
 | 78 | Suppress duplicate startup findings (Run/folder/task) | Done |
-| 79–83 | Clearer explanations | Planned |
+| 79 | Publisher and signature on startup/task findings | Done |
+| 80–83 | Clearer explanations | Planned |
 | 84–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |

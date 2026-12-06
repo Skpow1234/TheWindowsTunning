@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–78 are done. See [`roadmap.md`](roadmap.md). Phases 79–157 are
+Phases 0–79 are done. See [`roadmap.md`](roadmap.md). Phases 80–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -313,9 +313,13 @@ logon task whose image matches that startup finding. Helpers:
 
 ### Phase 79 — Publisher on findings
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Attach publisher and signature to startup and task recommendations.
+`WT-STARTUP-002` and `WT-TASK-001` set `publisher` / `signature` on the
+recommendation (JSON + text lines) and include a calm `Publisher "…" (signed|…)`
+clause in the reason. Task findings resolve identity from the task command.
+Unsigned alone is never treated as malware.
 
 ### Phase 80 — Why confidence is low
 

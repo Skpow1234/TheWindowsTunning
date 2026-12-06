@@ -18,7 +18,8 @@ Schema major bump for fleet/automation clarity after Phases 18–46.
 - Process: per-process disk/net rates, publisher/signature/`identity`.
 - Scan: multi-sample `scan` confidence block, disk throughput/queue, GPU,
   thermal/power budget fields where collected.
-- Recommendations: `confidence_percent`, `confidence_basis`.
+- Recommendations: `confidence_percent`, `confidence_basis`, optional
+  `publisher` / `signature` on startup and task findings.
 - Doctor plan (`doctor --plan --json`): `measured_count`, `advisory_count`,
   `applyable_count`, per-step `group` (`measured` / `advisory` /
   `applyable`), and `next_command` / `next_rec_id` / `next_applyable`.

@@ -77,6 +77,55 @@ static void wt_str_set(char *dst, size_t cap, const char *src)
     strncpy_s(dst, cap, src, _TRUNCATE);
 }
 
+/* Phase 79: attach publisher + Authenticode status when known. */
+static void wt_rec_attach_file_identity(WT_Recommendation *r,
+                                       const WT_FileIdentity *id)
+{
+    if (r == NULL) {
+        return;
+    }
+    r->publisher[0] = '\0';
+    r->signature[0] = '\0';
+    if (id == NULL) {
+        return;
+    }
+    if (id->publisher[0] != L'\0') {
+        WideCharToMultiByte(CP_UTF8, 0, id->publisher, -1, r->publisher,
+                            (int)sizeof(r->publisher), NULL, NULL);
+        r->publisher[sizeof(r->publisher) - 1] = '\0';
+    }
+    wt_str_set(r->signature, sizeof(r->signature),
+               wt_signature_status_name(id->signature));
+}
+
+/* Compact provenance clause for reason text (never claims malware). */
+static void wt_rec_format_publisher_clause(const WT_FileIdentity *id,
+                                           char *out, size_t out_cap)
+{
+    char publisher_utf8[96];
+
+    if (out == NULL || out_cap == 0) {
+        return;
+    }
+    out[0] = '\0';
+    if (id == NULL) {
+        return;
+    }
+    publisher_utf8[0] = '\0';
+    if (id->publisher[0] != L'\0') {
+        WideCharToMultiByte(CP_UTF8, 0, id->publisher, -1, publisher_utf8,
+                            (int)sizeof(publisher_utf8), NULL, NULL);
+        publisher_utf8[sizeof(publisher_utf8) - 1] = '\0';
+    }
+    if (publisher_utf8[0] != '\0') {
+        snprintf(out, out_cap, "Publisher \"%s\" (%s)", publisher_utf8,
+                 wt_signature_status_name(id->signature));
+    } else {
+        snprintf(out, out_cap, "Publisher unknown (%s)",
+                 wt_signature_status_name(id->signature));
+    }
+}
+
 static void wt_rec_set_confidence(WT_Recommendation *r, const WT_ScanReport *rep,
                                   WT_ConfMetric metric, int base)
 {
@@ -1563,6 +1612,7 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
     {
         const WT_StartupEntry *e = &entries[best];
         WT_Recommendation *r;
+        char pub_clause[160];
 
         for (i = 0; i < count; ++i) {
             if (i == best || !entries[i].enabled) {
@@ -1580,48 +1630,49 @@ static void wt_check_startup_actions(const WT_ScanReport *report,
         wt_str_set(r->id, sizeof(r->id), "WT-STARTUP-002");
         wt_str_set(r->title, sizeof(r->title),
                    "Review disabling a high-impact startup entry");
+        wt_rec_attach_file_identity(r, &e->identity);
+        wt_rec_format_publisher_clause(&e->identity, pub_clause,
+                                       sizeof(pub_clause));
         if (e->measured_available) {
             if (extra_locations > 0) {
                 snprintf(r->reason, sizeof(r->reason),
-                         "Startup entry '%ls' (%s, %s) scored %d/100 impact "
+                         "Startup entry '%ls' (%s) scored %d/100 impact "
                          "(confidence %d%%) with about %lu ms measured login "
-                         "delay. Same binary also appears in %u other Run/"
+                         "delay. %s. Same binary also appears in %u other Run/"
                          "Startup location(s); only one finding is reported. "
                          "Disabling it can reduce login time; re-enable via "
                          "Task Manager or WinTune rollback.",
                          e->name, wt_startup_source_name(e->source),
-                         wt_publisher_origin_name(e->identity.origin),
                          e->impact_score, e->impact_confidence, e->measured_ms,
-                         extra_locations);
+                         pub_clause, extra_locations);
             } else {
                 snprintf(r->reason, sizeof(r->reason),
                          "Startup entry '%ls' (%s) scored %d/100 impact "
                          "(confidence %d%%) with about %lu ms measured login "
-                         "delay. Disabling it can reduce login time; re-enable "
-                         "via Task Manager or WinTune rollback.",
-                         e->name,
-                         wt_publisher_origin_name(e->identity.origin),
-                         e->impact_score, e->impact_confidence, e->measured_ms);
+                         "delay. %s. Disabling it can reduce login time; "
+                         "re-enable via Task Manager or WinTune rollback.",
+                         e->name, wt_startup_source_name(e->source),
+                         e->impact_score, e->impact_confidence, e->measured_ms,
+                         pub_clause);
             }
         } else if (extra_locations > 0) {
             snprintf(r->reason, sizeof(r->reason),
-                     "Startup entry '%ls' (%s, %s) scored %d/100 impact "
-                     "(confidence %d%%). Same binary also appears in %u other "
-                     "Run/Startup location(s); only one finding is reported. "
-                     "Disabling it can reduce login overhead; re-enable via "
-                     "Task Manager or WinTune rollback.",
+                     "Startup entry '%ls' (%s) scored %d/100 impact "
+                     "(confidence %d%%). %s. Same binary also appears in %u "
+                     "other Run/Startup location(s); only one finding is "
+                     "reported. Disabling it can reduce login overhead; "
+                     "re-enable via Task Manager or WinTune rollback.",
                      e->name, wt_startup_source_name(e->source),
-                     wt_publisher_origin_name(e->identity.origin),
-                     e->impact_score, e->impact_confidence, extra_locations);
+                     e->impact_score, e->impact_confidence, pub_clause,
+                     extra_locations);
         } else {
             snprintf(r->reason, sizeof(r->reason),
                      "Startup entry '%ls' (%s) scored %d/100 impact "
                      "(confidence %d%%) from publisher/heuristic/runtime "
-                     "evidence. Disabling it can reduce login overhead; "
+                     "evidence. %s. Disabling it can reduce login overhead; "
                      "re-enable via Task Manager or WinTune rollback.",
-                     e->name,
-                     wt_publisher_origin_name(e->identity.origin),
-                     e->impact_score, e->impact_confidence);
+                     e->name, wt_startup_source_name(e->source),
+                     e->impact_score, e->impact_confidence, pub_clause);
         }
         snprintf(r->action, sizeof(r->action),
                  "wintune apply WT-STARTUP-DISABLE \"%ls\"", e->id);
@@ -1696,25 +1747,37 @@ static void wt_check_task_actions(const WT_ScanReport *report,
         }
 
         WT_Recommendation *r = wt_rec_add(out);
+        WT_FileIdentity id;
+        char pub_clause[160];
+
         if (r == NULL) {
             break;
+        }
+        ZeroMemory(&id, sizeof(id));
+        if (wt_identity_from_command(t->command, &id) != WT_OK) {
+            id.signature = WT_SIG_UNAVAILABLE;
+            id.origin = WT_ORIGIN_UNKNOWN;
         }
         wt_str_set(r->id, sizeof(r->id), "WT-TASK-001");
         wt_str_set(r->title, sizeof(r->title),
                    "Consider delaying a logon scheduled task");
+        wt_rec_attach_file_identity(r, &id);
+        wt_rec_format_publisher_clause(&id, pub_clause, sizeof(pub_clause));
         if (t->measured_available) {
             snprintf(r->reason, sizeof(r->reason),
                      "Logon task '%ls' scored %d/100 impact (confidence %d%%) "
-                     "with about %lu ms measured login delay. Delaying it by "
-                     "30 seconds can spread login work without removing the task.",
+                     "with about %lu ms measured login delay. %s. Delaying it "
+                     "by 30 seconds can spread login work without removing "
+                     "the task.",
                      t->name, t->impact_score, t->impact_confidence,
-                     t->measured_ms);
+                     t->measured_ms, pub_clause);
         } else {
             snprintf(r->reason, sizeof(r->reason),
                      "Logon task '%ls' scored %d/100 impact (confidence %d%%). "
-                     "Delaying it by 30 seconds can spread login work without "
-                     "removing the task.",
-                     t->name, t->impact_score, t->impact_confidence);
+                     "%s. Delaying it by 30 seconds can spread login work "
+                     "without removing the task.",
+                     t->name, t->impact_score, t->impact_confidence,
+                     pub_clause);
         }
         snprintf(r->action, sizeof(r->action),
                  "wintune apply WT-TASK-DELAY \"%ls\" --seconds 30", t->id);

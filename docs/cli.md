@@ -565,7 +565,9 @@ rollback-available, and the command to apply (if any). Text mode prints
 `Confidence basis:` under each finding; JSON emits `confidence_basis`.
 The same startup binary registered in Run, a Startup folder, and a logon
 task yields one `WT-STARTUP-002` (and no duplicate `WT-TASK-001` for that
-image). Recommendations are deterministic and explainable.
+image). Startup and task findings attach `publisher` and `signature` (text and
+JSON) from file identity when available. Recommendations are deterministic and
+explainable.
 
 ---
 

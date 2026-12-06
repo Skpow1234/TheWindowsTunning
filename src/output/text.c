@@ -28,6 +28,11 @@ static void wt_print_recommendations_to(FILE *out, const WT_RecommendationList *
         if (r->confidence_basis[0] != '\0') {
             fprintf(out, "  Confidence basis: %s\n", r->confidence_basis);
         }
+        if (r->publisher[0] != '\0' || r->signature[0] != '\0') {
+            fprintf(out, "  Publisher: %s | Signature: %s\n",
+                    r->publisher[0] != '\0' ? r->publisher : "(unknown)",
+                    r->signature[0] != '\0' ? r->signature : "unavailable");
+        }
         fprintf(out, "  Why: %s\n", r->reason);
         fprintf(out, "  Action: %s\n", r->action);
         if (i + 1 < recs->count) {

@@ -32,6 +32,9 @@ typedef struct WT_Recommendation {
     int rollback_available;
     int confidence_percent;
     char confidence_basis[96]; /* Phase 35: why this confidence */
+    /* Phase 79: set for startup/task findings when identity resolves. */
+    char publisher[96];
+    char signature[32]; /* wt_signature_status_name token */
 } WT_Recommendation;
 
 #define WT_MAX_RECOMMENDATIONS 32

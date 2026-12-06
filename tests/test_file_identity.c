@@ -133,6 +133,12 @@ int main(void)
             fputs("FAIL notepad should not be unusual_location\n", stderr);
             g_failed = 1;
         }
+        /* Phase 79: signature token is always a stable name string. */
+        if (wt_signature_status_name(id.signature) == NULL ||
+            wt_signature_status_name(id.signature)[0] == '\0') {
+            fputs("FAIL notepad signature status name empty\n", stderr);
+            g_failed = 1;
+        }
     }
 
     return g_failed ? 1 : 0;

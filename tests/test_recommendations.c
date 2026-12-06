@@ -207,6 +207,25 @@ int main(void)
     expect_true(reason_has_digit(&list, "WT-BOOT-001"),
                 "boot reason has measured number");
 
+    /* Phase 79: when live startup/task findings fire, publisher/signature attach. */
+    {
+        size_t i;
+        wt_scan_report_init(&report);
+        expect_true(wt_generate_recommendations(&report, &list) == WT_OK,
+                    "gen live startup/task");
+        for (i = 0; i < list.count; ++i) {
+            const WT_Recommendation *r = &list.items[i];
+            if (strcmp(r->id, "WT-STARTUP-002") != 0 &&
+                strcmp(r->id, "WT-TASK-001") != 0) {
+                continue;
+            }
+            expect_true(r->signature[0] != '\0',
+                        "startup/task finding has signature field");
+            expect_true(strstr(r->reason, "Publisher") != NULL,
+                        "startup/task reason mentions Publisher");
+        }
+    }
+
     if (g_failed) {
         fputs("recommendations tests failed\n", stderr);
         return 1;

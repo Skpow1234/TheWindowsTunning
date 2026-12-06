@@ -430,6 +430,18 @@ static void wt_json_emit_recommendation(WT_JsonWriter *w,
     } else {
         wt_json_null(w);
     }
+    wt_json_key(w, "publisher");
+    if (r->publisher[0] != '\0') {
+        wt_json_string(w, r->publisher);
+    } else {
+        wt_json_null(w);
+    }
+    wt_json_key(w, "signature");
+    if (r->signature[0] != '\0') {
+        wt_json_string(w, r->signature);
+    } else {
+        wt_json_null(w);
+    }
     wt_json_end_object(w);
 }
 
