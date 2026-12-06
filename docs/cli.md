@@ -675,8 +675,10 @@ wintune doctor --plan --json
 recommendations). Default `doctor` text mode appends the same guided plan after
 the scan summary. Plan steps are grouped into **measured**, **advisory**, and
 **applyable**, and include the same confidence percent and basis as the
-underlying recommendation. Each APPLY step still requires its own confirmation
-(or `--dry-run` preview) — there is no apply-all / fix-everything path.
+underlying recommendation. The plan ends with a single **Next command** (first
+applyable step, else first review step, else `none`). Each APPLY step still
+requires its own confirmation (or `--dry-run` preview) — there is no apply-all /
+fix-everything path.
 
 ---
 

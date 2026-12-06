@@ -408,7 +408,7 @@ Test-ExpectOk "doctor" @("doctor", "--samples", "1", "--interval", "200") `
 Test-JsonOk "doctor --json" @("doctor", "--json", "--samples", "1", "--interval", "200") `
     -MustContain @("schema_version") -TimeoutSec $scanTimeout
 Test-JsonOk "doctor --plan --json" @("doctor", "--plan", "--json", "--samples", "1", "--interval", "200") `
-    -MustContain @("guided_plan", "measured_count", "advisory_count", "applyable_count", "group") `
+    -MustContain @("guided_plan", "measured_count", "advisory_count", "applyable_count", "group", "next_command") `
     -TimeoutSec $scanTimeout
 
 Test-ExpectOk "recommend" @("recommend", "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout

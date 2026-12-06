@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–76 are done. See [`roadmap.md`](roadmap.md). Phases 77–157 are
+Phases 0–77 are done. See [`roadmap.md`](roadmap.md). Phases 78–157 are
 **Planned**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -292,9 +292,13 @@ counts. Applyable wins when a finding also has measured impact.
 
 ### Phase 77 — Next command
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Name the single next command at the end of `doctor`.
+The guided plan ends with a **Next command** section. Selection prefers the
+first applyable step; if none, the first measured/advisory step. Text prints
+the command (or `none`); `doctor --plan --json` exposes `next_command`,
+`next_rec_id`, and `next_applyable`. Doctor never runs that command.
 
 ### Phase 78 — Duplicate startup
 

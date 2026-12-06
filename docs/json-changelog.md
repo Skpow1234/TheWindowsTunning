@@ -20,8 +20,8 @@ Schema major bump for fleet/automation clarity after Phases 18–46.
   thermal/power budget fields where collected.
 - Recommendations: `confidence_percent`, `confidence_basis`.
 - Doctor plan (`doctor --plan --json`): `measured_count`, `advisory_count`,
-  `applyable_count`, and per-step `group` (`measured` / `advisory` /
-  `applyable`).
+  `applyable_count`, per-step `group` (`measured` / `advisory` /
+  `applyable`), and `next_command` / `next_rec_id` / `next_applyable`.
 - Boot: history, cold/warm kind, waterfall/components.
 - Updates / blockers / tasks / apps JSON surfaces.
 - Fleet pack result JSON (`document` / `kind`: `fleet_pack_result`).

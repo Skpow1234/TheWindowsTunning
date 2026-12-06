@@ -213,6 +213,33 @@ static void wt_doctor_assign_depends(WT_DoctorPlan *plan)
     }
 }
 
+/* Prefer first applyable step; else first plan step (measured/advisory). */
+static void wt_doctor_pick_next(WT_DoctorPlan *plan)
+{
+    const WT_DoctorPlanStep *pick = NULL;
+
+    plan->next_command[0] = '\0';
+    plan->next_rec_id[0] = '\0';
+    plan->next_applyable = 0;
+
+    for (size_t i = 0; i < plan->count; ++i) {
+        if (plan->steps[i].applyable) {
+            pick = &plan->steps[i];
+            break;
+        }
+    }
+    if (pick == NULL && plan->count > 0) {
+        pick = &plan->steps[0];
+    }
+    if (pick == NULL || pick->command[0] == '\0') {
+        return;
+    }
+    StringCchCopyA(plan->next_command, sizeof(plan->next_command),
+                   pick->command);
+    StringCchCopyA(plan->next_rec_id, sizeof(plan->next_rec_id), pick->rec_id);
+    plan->next_applyable = pick->applyable;
+}
+
 WT_Result wt_doctor_plan_build(const WT_RecommendationList *recs,
                                WT_DoctorPlan *out)
 {
@@ -264,6 +291,7 @@ WT_Result wt_doctor_plan_build(const WT_RecommendationList *recs,
         out->steps[i].order = (int)(i + 1);
     }
     wt_doctor_assign_depends(out);
+    wt_doctor_pick_next(out);
     return WT_OK;
 }
 
@@ -318,21 +346,33 @@ void wt_doctor_plan_print_text(FILE *out, const WT_DoctorPlan *plan)
     if (plan->count == 0) {
         fputs("No steps. Nothing needs attention based on the current samples.\n",
               out);
-        return;
-    }
-
-    for (size_t g = 0; g < sizeof(k_groups) / sizeof(k_groups[0]); ++g) {
-        size_t shown = 0;
-        for (size_t i = 0; i < plan->count; ++i) {
-            if (plan->steps[i].group == k_groups[g]) {
-                if (shown == 0) {
-                    fprintf(out, "%s\n", k_headers[g]);
-                    fputs("----------------------------\n", out);
+    } else {
+        for (size_t g = 0; g < sizeof(k_groups) / sizeof(k_groups[0]); ++g) {
+            size_t shown = 0;
+            for (size_t i = 0; i < plan->count; ++i) {
+                if (plan->steps[i].group == k_groups[g]) {
+                    if (shown == 0) {
+                        fprintf(out, "%s\n", k_headers[g]);
+                        fputs("----------------------------\n", out);
+                    }
+                    wt_doctor_print_step_text(out, &plan->steps[i]);
+                    shown++;
                 }
-                wt_doctor_print_step_text(out, &plan->steps[i]);
-                shown++;
             }
         }
+    }
+
+    /* Phase 77: single next command at the end of doctor. */
+    fputs("Next command\n", out);
+    fputs("------------\n", out);
+    if (plan->next_command[0] != '\0') {
+        fprintf(out, "%s\n", plan->next_command);
+        if (plan->next_rec_id[0] != '\0') {
+            fprintf(out, "(%s%s)\n", plan->next_rec_id,
+                    plan->next_applyable ? "; confirm or use --dry-run" : "");
+        }
+    } else {
+        fputs("none\n", out);
     }
 }
 
@@ -367,6 +407,26 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan)
     fprintf(out, "    \"advisory_count\": %zu,\n", plan->advisory_count);
     fprintf(out, "    \"applyable_count\": %zu,\n", plan->applyable_count);
     fprintf(out, "    \"review_count\": %zu,\n", plan->review_count);
+    fputs("    \"next_command\": ", out);
+    if (plan->next_command[0] != '\0') {
+        fputc('"', out);
+        wt_json_esc(out, plan->next_command);
+        fputc('"', out);
+    } else {
+        fputs("null", out);
+    }
+    fputs(",\n", out);
+    fputs("    \"next_rec_id\": ", out);
+    if (plan->next_rec_id[0] != '\0') {
+        fputc('"', out);
+        wt_json_esc(out, plan->next_rec_id);
+        fputc('"', out);
+    } else {
+        fputs("null", out);
+    }
+    fputs(",\n", out);
+    fprintf(out, "    \"next_applyable\": %s,\n",
+            plan->next_applyable ? "true" : "false");
     fputs("    \"note\": \"Confirm each apply separately. Never fix-everything "
           "with a single --yes.\",\n",
           out);

@@ -40,6 +40,10 @@ typedef struct WT_DoctorPlan {
     size_t advisory_count;
     size_t applyable_count;
     size_t review_count; /* measured + advisory (non-applyable) */
+    /* Phase 77: single suggested next command (empty when none). */
+    char next_command[256];
+    char next_rec_id[64];
+    int next_applyable;
 } WT_DoctorPlan;
 
 void wt_doctor_plan_init(WT_DoctorPlan *plan);

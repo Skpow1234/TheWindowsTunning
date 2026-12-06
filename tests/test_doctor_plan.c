@@ -102,6 +102,12 @@ int main(void)
     expect_true(strcmp(plan.steps[0].confidence_basis, "unit-test basis") == 0,
                 "doctor step copies confidence basis");
 
+    /* Phase 77: next command prefers first applyable (power). */
+    expect_true(strcmp(plan.next_rec_id, "WT-POWER-001") == 0, "next rec id");
+    expect_true(strcmp(plan.next_command, "wintune apply WT-POWER-001") == 0,
+                "next command");
+    expect_true(plan.next_applyable == 1, "next applyable");
+
     {
         char path[MAX_PATH];
         char buf[4096];
@@ -139,10 +145,33 @@ int main(void)
                     expect_true(strstr(buf, "1 measured, 1 advisory, 3 applyable") !=
                                     NULL,
                                 "doctor plan text prints group counts");
+                    expect_true(strstr(buf, "Next command") != NULL,
+                                "doctor plan text has next command section");
+                    expect_true(strstr(buf, "wintune apply WT-POWER-001") != NULL,
+                                "doctor plan text prints next command");
                 }
             }
             DeleteFileA(path);
         }
+    }
+
+    /* Measured/advisory only: next falls back to first plan step. */
+    {
+        WT_RecommendationList review_only;
+        WT_DoctorPlan review_plan;
+        memset(&review_only, 0, sizeof(review_only));
+        fill_rec(&review_only.items[0], "WT-MEMORY-001", "Memory pressure",
+                 "wintune memory", WT_SEVERITY_HIGH, 0);
+        fill_rec(&review_only.items[1], "WT-BLOCKER-001", "Blockers",
+                 "wintune blockers", WT_SEVERITY_MEDIUM, 0);
+        review_only.count = 2;
+        expect_true(wt_doctor_plan_build(&review_only, &review_plan) == WT_OK,
+                    "review-only build");
+        expect_true(strcmp(review_plan.next_rec_id, "WT-MEMORY-001") == 0,
+                    "review-only next is measured first");
+        expect_true(strcmp(review_plan.next_command, "wintune memory") == 0,
+                    "review-only next command");
+        expect_true(review_plan.next_applyable == 0, "review-only not applyable");
     }
 
     expect_true(wt_doctor_plan_build(NULL, &plan) == WT_ERR_INVALID_ARGUMENT,
