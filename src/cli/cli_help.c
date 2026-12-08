@@ -55,13 +55,17 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"doctor",
-        "scan + recommend + summary (never applies)",
-        "Scan + recommend + summary + guided plan. Never applies changes.",
-        "no",
-        "wintune doctor [--plan] [--json] [--samples N] [--interval MS]",
+        "scan + recommend + summary (+ optional next apply)",
+        "Scan + recommend + summary + guided plan. Default is read-only.",
+        "subcommands",
+        "wintune doctor [--plan] [--json] [--samples N] [--interval MS]\n"
+        "wintune doctor --plan --next [--yes] [--dry-run]",
         "  --plan              Focus on sequenced checklist\n"
+        "  --next              Apply first reversible plan step only\n"
+        "  --yes / --dry-run   Confirm or preview for --next\n"
         "  --json / --samples / --interval / --via-service",
-        "0 ok; 2 usage; 20 error"
+        "0 ok; 2 usage; 10 cancelled; 12 not_found; 13 not_supported; 20 error\n"
+        "Default/plan: read-only. --plan --next: one allow-listed apply."
     },
     {
         L"recommend",

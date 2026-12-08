@@ -172,6 +172,43 @@ int main(void)
         expect_true(strcmp(review_plan.next_command, "wintune memory") == 0,
                     "review-only next command");
         expect_true(review_plan.next_applyable == 0, "review-only not applyable");
+        expect_true(wt_doctor_plan_next_reversible(&review_plan) == NULL,
+                    "review-only has no reversible apply");
+    }
+
+    /* Phase 87: first reversible applyable step + action parser. */
+    {
+        const WT_DoctorPlanStep *rev = wt_doctor_plan_next_reversible(&plan);
+        char rec_id[64];
+        char target[280];
+        unsigned long delay = 0;
+
+        expect_true(rev != NULL, "has reversible step");
+        expect_true(rev != NULL && strcmp(rev->rec_id, "WT-POWER-001") == 0,
+                    "first reversible is power");
+        expect_true(wt_doctor_parse_apply_action(
+                        "wintune apply WT-POWER-001", rec_id, sizeof(rec_id),
+                        target, sizeof(target), &delay) == WT_OK,
+                    "parse power apply");
+        expect_true(strcmp(rec_id, "WT-POWER-001") == 0, "parse power id");
+        expect_true(target[0] == '\0', "parse power no target");
+        expect_true(delay == 0, "parse power no delay");
+
+        expect_true(wt_doctor_parse_apply_action(
+                        "wintune apply WT-STARTUP-002 \"HKCU\\Run:App\" "
+                        "--seconds 30",
+                        rec_id, sizeof(rec_id), target, sizeof(target),
+                        &delay) == WT_OK,
+                    "parse startup delay apply");
+        expect_true(strcmp(rec_id, "WT-STARTUP-002") == 0, "parse startup id");
+        expect_true(strcmp(target, "HKCU\\Run:App") == 0, "parse startup target");
+        expect_true(delay == 30, "parse startup seconds");
+
+        expect_true(wt_doctor_parse_apply_action("wintune memory", rec_id,
+                                                 sizeof(rec_id), target,
+                                                 sizeof(target),
+                                                 &delay) == WT_ERR_NOT_SUPPORTED,
+                    "reject non-apply action");
     }
 
     expect_true(wt_doctor_plan_build(NULL, &plan) == WT_ERR_INVALID_ARGUMENT,

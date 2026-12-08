@@ -1,6 +1,7 @@
 #include "core/doctor_plan.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <windows.h>
 #include <strsafe.h>
@@ -488,4 +489,117 @@ void wt_doctor_plan_print_json(FILE *out, const WT_DoctorPlan *plan)
     fputs("    ]\n", out);
     fputs("  }\n", out);
     fputs("}\n", out);
+}
+
+const WT_DoctorPlanStep *wt_doctor_plan_next_reversible(const WT_DoctorPlan *plan)
+{
+    if (plan == NULL) {
+        return NULL;
+    }
+    for (size_t i = 0; i < plan->count; ++i) {
+        const WT_DoctorPlanStep *s = &plan->steps[i];
+        if (s->applyable && s->rollback_available && s->command[0] != '\0') {
+            return s;
+        }
+    }
+    return NULL;
+}
+
+WT_Result wt_doctor_parse_apply_action(const char *action,
+                                       char *rec_id, size_t rec_id_cap,
+                                       char *target_id, size_t target_cap,
+                                       unsigned long *delay_seconds)
+{
+    const char *p;
+    size_t n;
+
+    if (rec_id != NULL && rec_id_cap > 0) {
+        rec_id[0] = '\0';
+    }
+    if (target_id != NULL && target_cap > 0) {
+        target_id[0] = '\0';
+    }
+    if (delay_seconds != NULL) {
+        *delay_seconds = 0;
+    }
+    if (action == NULL || rec_id == NULL || rec_id_cap == 0) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+
+    p = action;
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    if (strncmp(p, "wintune apply ", 14) != 0) {
+        return WT_ERR_NOT_SUPPORTED;
+    }
+    p += 14;
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    if (*p == '\0') {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+
+    n = 0;
+    while (p[n] != '\0' && p[n] != ' ' && p[n] != '\t') {
+        ++n;
+    }
+    if (n + 1 > rec_id_cap) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    memcpy(rec_id, p, n);
+    rec_id[n] = '\0';
+    p += n;
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+
+    if (*p == '"') {
+        const char *end;
+        ++p;
+        end = strchr(p, '"');
+        if (end == NULL) {
+            return WT_ERR_INVALID_ARGUMENT;
+        }
+        n = (size_t)(end - p);
+        if (target_id != NULL && target_cap > 0) {
+            if (n + 1 > target_cap) {
+                return WT_ERR_INVALID_ARGUMENT;
+            }
+            memcpy(target_id, p, n);
+            target_id[n] = '\0';
+        }
+        p = end + 1;
+    } else if (*p != '\0' && strncmp(p, "--", 2) != 0) {
+        n = 0;
+        while (p[n] != '\0' && p[n] != ' ' && p[n] != '\t') {
+            ++n;
+        }
+        if (target_id != NULL && target_cap > 0) {
+            if (n + 1 > target_cap) {
+                return WT_ERR_INVALID_ARGUMENT;
+            }
+            memcpy(target_id, p, n);
+            target_id[n] = '\0';
+        }
+        p += n;
+    }
+
+    while (*p == ' ' || *p == '\t') {
+        ++p;
+    }
+    if (strncmp(p, "--seconds", 9) == 0) {
+        p += 9;
+        while (*p == ' ' || *p == '\t') {
+            ++p;
+        }
+        if (*p == '\0') {
+            return WT_ERR_INVALID_ARGUMENT;
+        }
+        if (delay_seconds != NULL) {
+            *delay_seconds = strtoul(p, NULL, 10);
+        }
+    }
+    return WT_OK;
 }

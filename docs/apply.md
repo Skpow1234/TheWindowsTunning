@@ -1,9 +1,10 @@
 # Apply and rollback
 
 WinTune separates **diagnostics** (`scan`, `recommend`, `doctor`) from **mutating
-actions** (`apply`, `power --set`, `startup disable`, etc.). Every automatic
-change is explainable, confirmed by default, and recorded for rollback when
-practical.
+actions** (`apply`, `power --set`, `startup disable`, etc.). The one doctor
+exception is opt-in `doctor --plan --next`, which runs a single allow-listed
+apply for the first reversible plan step. Every automatic change is explainable,
+confirmed by default, and recorded for rollback when practical.
 
 ## Central action map
 

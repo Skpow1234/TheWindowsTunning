@@ -68,6 +68,7 @@ wintune apply --help
 --yes              # confirm mutating actions (dangerous actions still blocked)
 --dry-run          # preview apply/startup/power changes without mutating (--preview alias)
 --plan             # doctor: sequenced guided plan (optional focus mode)
+--next             # doctor: with --plan, apply first reversible step only
 --via-service      # route privileged work through WinTune service
 --log-file <path>  # append verbose/debug logs to a file (also stderr)
 --schema-version 1|2  # JSON schema major pin (default 2; see json-schema.md)
@@ -672,12 +673,15 @@ See [`docs/tray.md`](tray.md).
 ## `wintune doctor`
 
 Friendly all-in-one: `scan + recommend + summary + guided plan`.
-It never applies changes and is the best command for normal users.
+Default doctor output is read-only. Opt into one safe apply with `--plan --next`.
 
 ```bash
 wintune doctor
 wintune doctor --plan
 wintune doctor --plan --json
+wintune doctor --plan --next
+wintune doctor --plan --next --dry-run
+wintune doctor --plan --next --yes
 ```
 
 `--plan` focuses output on the sequenced checklist (still runs a scan to build
@@ -685,9 +689,13 @@ recommendations). Default `doctor` text mode appends the same guided plan after
 the scan summary. Plan steps are grouped into **measured**, **advisory**, and
 **applyable**, and include the same confidence percent and basis as the
 underlying recommendation. The plan ends with a single **Next command** (first
-applyable step, else first review step, else `none`). Each APPLY step still
-requires its own confirmation (or `--dry-run` preview) — there is no apply-all /
-fix-everything path.
+applyable step, else first review step, else `none`).
+
+`--plan --next` (Phase 87) applies **only** that first reversible applyable
+step (must have rollback) through the normal allow-listed apply path — one
+confirmation (or `--yes` / `--dry-run`). There is still no apply-all /
+fix-everything path. If the suggested next command is review-only, `--next`
+refuses and prints the review command instead.
 
 ---
 

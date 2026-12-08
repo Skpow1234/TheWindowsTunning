@@ -63,6 +63,7 @@ static void wt_print_usage(void)
         "  --yes             Confirm mutating actions (dangerous actions stay blocked)\n"
         "  --dry-run         Preview apply/startup changes without mutating\n"
         "  --plan            Doctor: print sequenced guided plan (optional focus)\n"
+        "  --next            Doctor: apply first reversible plan step (with --plan)\n"
         "  --via-service     Use the local WinTune service for privileged work\n"
         "  --json-errors     Emit machine-readable JSON on failure\n"
         "  --compact-json    Minified JSON (no pretty-printing)\n"

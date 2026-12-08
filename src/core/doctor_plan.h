@@ -62,4 +62,14 @@ int wt_doctor_step_is_applyable(const WT_Recommendation *rec);
 WT_DoctorGroup wt_doctor_step_group(const WT_Recommendation *rec);
 const char *wt_doctor_group_name(WT_DoctorGroup group);
 
+/* Phase 87: first applyable step that records rollback (NULL if none). */
+const WT_DoctorPlanStep *wt_doctor_plan_next_reversible(const WT_DoctorPlan *plan);
+
+/* Parse a generated "wintune apply …" action into apply arguments.
+ * Returns WT_OK when rec_id is filled; target/delay may be empty/0. */
+WT_Result wt_doctor_parse_apply_action(const char *action,
+                                       char *rec_id, size_t rec_id_cap,
+                                       char *target_id, size_t target_cap,
+                                       unsigned long *delay_seconds);
+
 #endif /* WINTUNE_DOCTOR_PLAN_H */

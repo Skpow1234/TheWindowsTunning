@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–86 are done. See [`roadmap.md`](roadmap.md). Phases 87–120 and
+Phases 0–87 are done. See [`roadmap.md`](roadmap.md). Phases 88–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -298,7 +298,8 @@ counts. Applyable wins when a finding also has measured impact.
 The guided plan ends with a **Next command** section. Selection prefers the
 first applyable step; if none, the first measured/advisory step. Text prints
 the command (or `none`); `doctor --plan --json` exposes `next_command`,
-`next_rec_id`, and `next_applyable`. Doctor never runs that command.
+`next_rec_id`, and `next_applyable`. Plain doctor/`--plan` never runs that
+command; Phase 87 adds opt-in `doctor --plan --next`.
 
 ### Phase 78 — Duplicate startup
 
@@ -377,9 +378,12 @@ the command list.
 
 ### Phase 87 — Doctor next step
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune doctor --plan --next` to apply only the first reversible step.
+`--next` requires `--plan`. It selects the first applyable plan step with
+rollback, parses its `wintune apply …` action, and runs that single apply
+(confirm / `--yes` / `--dry-run`). Review-only next commands are refused.
 
 ### Phase 88 — Startup confirm detail
 
