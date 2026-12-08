@@ -36,6 +36,7 @@ wintune services    # Windows SCM service listing
 wintune power       # current power plan + recommendations
 wintune recommend   # recommendations without applying
 wintune apply       # apply a specific recommendation
+wintune snooze      # hide a recommendation id locally (no system change)
 wintune report      # write a local performance report
 wintune doctor      # scan + recommend + summary (best for normal users)
 wintune tray        # system tray icon (native Win32, read-only by default)
@@ -581,7 +582,27 @@ The same startup binary registered in Run, a Startup folder, and a logon
 task yields one `WT-STARTUP-002` (and no duplicate `WT-TASK-001` for that
 image). Startup and task findings attach `publisher` and `signature` (text and
 JSON) from file identity when available. Recommendations are deterministic and
-explainable.
+explainable. Active snoozed ids (Phase 92) are omitted; see `wintune snooze`.
+
+---
+
+## `wintune snooze`
+
+Hides one recommendation id from `recommend` / `doctor` for a number of days.
+Writes only `%LOCALAPPDATA%\WinTune\snooze.json`. No system mutation.
+
+```bash
+wintune snooze WT-POWER-001
+wintune snooze WT-POWER-001 --days 14
+wintune snooze list
+wintune snooze list --json
+wintune snooze clear WT-POWER-001
+wintune snooze clear
+```
+
+- Default duration is **7** days (max **365**).
+- `clear` without an id removes every snooze entry.
+- Expired entries are ignored by the filter; `list` shows only still-active ones.
 
 ---
 

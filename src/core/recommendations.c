@@ -1,6 +1,7 @@
 #include "core/recommendations.h"
 #include "core/confidence.h"
 #include "core/impact_score.h"
+#include "core/snooze.h"
 #include "system/power.h"
 #include "system/boot.h"
 #include "system/updates.h"
@@ -2176,6 +2177,9 @@ WT_Result wt_generate_recommendations(const WT_ScanReport *report,
         wt_check_task_actions(report, out, startup_image);
     }
     wt_check_uninstall(report, out);
+
+    /* Phase 92: hide locally snoozed recommendation ids. */
+    wt_snooze_filter_recommendations(out);
 
     return WT_OK;
 }

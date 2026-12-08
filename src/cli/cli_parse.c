@@ -35,6 +35,7 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
     opts->samples = -1;
     opts->frames = -1;
     opts->delay_seconds = -1;
+    opts->days = -1;
     if (out_command != NULL) {
         *out_command = NULL;
     }
@@ -69,6 +70,14 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
                 opts->delay_seconds = wcstol(argv[++i], NULL, 10);
             } else {
                 fprintf(stderr, "wintune: --seconds requires a number\n");
+                return WT_EXIT_USAGE;
+            }
+        }
+        else if (wcscmp(t, L"--days") == 0) {
+            if (i + 1 < argc) {
+                opts->days = wcstol(argv[++i], NULL, 10);
+            } else {
+                fprintf(stderr, "wintune: --days requires a number\n");
                 return WT_EXIT_USAGE;
             }
         }

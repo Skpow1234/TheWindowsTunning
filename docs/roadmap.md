@@ -120,7 +120,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 89 | Refuse service restart with active dependents | Done |
 | 90 | `rollback last` (newest record) | Done |
 | 91 | Reversible Windows 11 power-mode change | Done |
-| 92–97 | Safe apply completion | Planned |
+| 92 | Snooze a finding (local file) | Done |
+| 93–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |

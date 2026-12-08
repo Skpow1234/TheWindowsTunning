@@ -101,6 +101,7 @@ add_executable(wintune
     src/core/confidence.c
     src/core/impact_score.c
     src/core/doctor_plan.c
+    src/core/snooze.c
 
     # fleet (Phase 46)
     src/fleet/fleet_pack.c
@@ -147,6 +148,7 @@ add_executable(wintune
     src/cli/commands_power.c
     src/cli/commands_apply.c
     src/cli/commands_rollback.c
+    src/cli/commands_snooze.c
     src/cli/commands_report.c
     src/cli/commands_boot.c
     src/cli/commands_service.c
@@ -478,6 +480,7 @@ target_link_libraries(test_apply_preview PRIVATE
 wt_add_unit_test(test_recommendations
     tests/test_recommendations.c
     src/core/recommendations.c
+    src/core/snooze.c
     src/core/confidence.c
     src/core/impact_score.c
     src/core/report_model.c
@@ -505,8 +508,16 @@ wt_add_unit_test(test_recommendations
 )
 target_link_libraries(test_recommendations PRIVATE
     powrprof advapi32 wevtapi taskschd ole32 oleaut32 wuguid rstrtmgr
-    wintrust version crypt32 pdh psapi
+    wintrust version crypt32 pdh psapi shell32
 )
+
+wt_add_unit_test(test_snooze
+    tests/test_snooze.c
+    src/core/snooze.c
+    src/common/error.c
+    src/platform/paths.c
+)
+target_link_libraries(test_snooze PRIVATE shell32)
 
 wt_add_unit_test(test_impact_score
     tests/test_impact_score.c
@@ -545,6 +556,7 @@ add_custom_target(wintune_tests_all
         test_startup_confirm
         test_service_dependents
         test_rollback_last
+        test_snooze
         test_impact_score
         test_fleet_pack
 )

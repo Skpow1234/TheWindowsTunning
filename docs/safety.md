@@ -36,9 +36,13 @@ wintune startup
 wintune services
 wintune power
 wintune recommend
+wintune snooze
 wintune report
 wintune doctor
 ```
+
+`snooze` only writes `%LOCALAPPDATA%\WinTune\snooze.json` (hide a finding
+locally). It never changes power, startup, services, or security settings.
 
 ## Potentially Mutating (require confirmation)
 
@@ -170,6 +174,9 @@ Mutating actions write rollback metadata where practical:
 
 Each record captures the action, previous value, new value, and the command to
 undo it. See [`apply.md`](apply.md) for which actions write a record.
+
+Snoozed recommendation ids (Phase 92) live in
+`%LOCALAPPDATA%\WinTune\snooze.json` and do not affect the system.
 
 ---
 

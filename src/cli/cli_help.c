@@ -70,7 +70,8 @@ static const WT_CliHelpEntry g_help[] = {
     {
         L"recommend",
         "Generate recommendations without applying them",
-        "Generate recommendations without applying them.",
+        "Generate recommendations without applying them. "
+        "Omits ids currently snoozed (see wintune snooze).",
         "no",
         "wintune recommend [--json] [--samples N] [--interval MS]",
         "  --json / --samples / --interval / --output PATH",
@@ -238,6 +239,23 @@ static const WT_CliHelpEntry g_help[] = {
         "  apply <id>          Mutating restore\n"
         "  last                Mutating restore of newest record",
         "0 ok; 2 usage; 10 cancelled; 12 not_found; 13 not_supported; 20 error"
+    },
+    {
+        L"snooze",
+        "Hide a recommendation id locally for N days",
+        "Store a recommendation id in a local snooze file so recommend/doctor "
+        "hide it until the expiry. No system change.",
+        "no",
+        "wintune snooze <ID> [--days N]\n"
+        "wintune snooze list [--json]\n"
+        "wintune snooze clear [ID]",
+        "  <ID>                Recommendation id (e.g. WT-POWER-001)\n"
+        "  --days N            Duration (default 7, max 365)\n"
+        "  list                Show active snoozes\n"
+        "  clear [ID]          Clear one id, or all when omitted\n"
+        "  --json",
+        "0 ok; 2 usage; 20 error\n"
+        "Local file only (%LOCALAPPDATA%\\\\WinTune\\\\snooze.json)."
     },
     {
         L"service",

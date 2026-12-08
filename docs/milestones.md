@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–91 are done. See [`roadmap.md`](roadmap.md). Phases 92–120 and
+Phases 0–92 are done. See [`roadmap.md`](roadmap.md). Phases 93–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -424,9 +424,12 @@ same confirmed apply path as `rollback apply <id>`.
 
 ### Phase 92 — Snooze a finding
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Let the user snooze one recommendation id in a local file. No system change.
+`wintune snooze <ID> [--days N]` writes `%LOCALAPPDATA%\WinTune\snooze.json`.
+`recommend` / `doctor` omit active snoozed ids. `snooze list` / `snooze clear`
+manage the file only — no apply, no registry, no service change.
 
 ### Phase 93 — Dry-run JSON
 
