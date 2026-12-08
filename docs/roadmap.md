@@ -118,7 +118,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 87 | Doctor `--plan --next` (one reversible apply) | Done |
 | 88 | Startup confirm detail (publisher/path/measured) | Done |
 | 89 | Refuse service restart with active dependents | Done |
-| 90–97 | Safe apply completion | Planned |
+| 90 | `rollback last` (newest record) | Done |
+| 91–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |

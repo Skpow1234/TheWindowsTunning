@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–89 are done. See [`roadmap.md`](roadmap.md). Phases 90–120 and
+Phases 0–90 are done. See [`roadmap.md`](roadmap.md). Phases 91–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -406,9 +406,11 @@ only).
 
 ### Phase 90 — Rollback last
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune rollback last` for the newest record.
+Resolves the lexicographically greatest time-based rollback id and runs the
+same confirmed apply path as `rollback apply <id>`.
 
 ### Phase 91 — Power mode change
 

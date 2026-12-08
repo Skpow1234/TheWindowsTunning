@@ -620,7 +620,12 @@ wintune rollback list
 wintune rollback list --json
 wintune rollback apply <id>
 wintune rollback apply <id> --yes
+wintune rollback last
+wintune rollback last --yes
 ```
+
+`rollback last` (Phase 90) applies the newest record (time-based id). Same
+confirmation rules as `apply <id>`.
 
 JSON list entries include `action_id`, `previous_value`, and `new_value`.
 See [`docs/apply.md`](apply.md) for record locations and supported types.

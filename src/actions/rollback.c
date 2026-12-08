@@ -273,6 +273,71 @@ WT_Result wt_rollback_list(FILE *out, int json)
         fputs("  No rollback records found.\n", out);
     } else {
         fputs("\nApply one with: wintune rollback apply <id>\n", out);
+        fputs("Or newest:       wintune rollback last\n", out);
+    }
+    return WT_OK;
+}
+
+WT_Result wt_rollback_latest_id(wchar_t *out_id, size_t out_cap)
+{
+    wchar_t dir[MAX_PATH];
+    wchar_t pattern[MAX_PATH];
+    wchar_t best[48];
+    WIN32_FIND_DATAW fd;
+    HANDLE h;
+    int any = 0;
+
+    if (out_id == NULL || out_cap == 0) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    out_id[0] = L'\0';
+    best[0] = L'\0';
+
+    WT_Result r = wt_paths_rollback_dir(dir, ARRAYSIZE(dir));
+    if (r != WT_OK) {
+        return r;
+    }
+    if (FAILED(StringCchPrintfW(pattern, ARRAYSIZE(pattern), L"%s\\*.json",
+                                dir))) {
+        return WT_ERR_BUFFER_TOO_SMALL;
+    }
+
+    h = FindFirstFileW(pattern, &fd);
+    if (h == INVALID_HANDLE_VALUE) {
+        return WT_ERR_NOT_FOUND;
+    }
+
+    do {
+        wchar_t stem[48];
+        size_t len;
+        const wchar_t *dot;
+
+        if (fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
+            continue;
+        }
+        dot = wcsrchr(fd.cFileName, L'.');
+        if (dot == NULL || _wcsicmp(dot, L".json") != 0) {
+            continue;
+        }
+        len = (size_t)(dot - fd.cFileName);
+        if (len == 0 || len >= ARRAYSIZE(stem)) {
+            continue;
+        }
+        memcpy(stem, fd.cFileName, len * sizeof(wchar_t));
+        stem[len] = L'\0';
+        /* Ids are YYYYMMDD-HHMMSS-mmm — lexicographic max is newest. */
+        if (!any || wcscmp(stem, best) > 0) {
+            StringCchCopyW(best, ARRAYSIZE(best), stem);
+            any = 1;
+        }
+    } while (FindNextFileW(h, &fd));
+    FindClose(h);
+
+    if (!any) {
+        return WT_ERR_NOT_FOUND;
+    }
+    if (FAILED(StringCchCopyW(out_id, out_cap, best))) {
+        return WT_ERR_BUFFER_TOO_SMALL;
     }
     return WT_OK;
 }

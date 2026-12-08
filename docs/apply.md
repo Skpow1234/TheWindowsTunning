@@ -109,6 +109,8 @@ wintune rollback list
 wintune rollback list --json
 wintune rollback apply 20260611-143022-123
 wintune rollback apply 20260611-143022-123 --yes
+wintune rollback last
+wintune rollback last --yes
 ```
 
 Each record includes `action_id` (recommendation or target id), `action_type`,

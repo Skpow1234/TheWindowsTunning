@@ -230,10 +230,12 @@ static const WT_CliHelpEntry g_help[] = {
         "List or apply local rollback records from prior applies.",
         "subcommands",
         "wintune rollback list [--json]\n"
-        "wintune rollback apply <id> [--yes]",
+        "wintune rollback apply <id> [--yes]\n"
+        "wintune rollback last [--yes]",
         "  list                Read-only\n"
-        "  apply <id>          Mutating restore",
-        "0 ok; 2 usage; 10 cancelled; 12 not_found; 20 error"
+        "  apply <id>          Mutating restore\n"
+        "  last                Mutating restore of newest record",
+        "0 ok; 2 usage; 10 cancelled; 12 not_found; 13 not_supported; 20 error"
     },
     {
         L"service",

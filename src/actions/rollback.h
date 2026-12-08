@@ -39,4 +39,8 @@ WT_Result wt_rollback_list(FILE *out, int json);
  * confirmation prompt. Returns WT_ERR_NOT_FOUND if the id has no record. */
 WT_Result wt_rollback_apply(const wchar_t *id, int assume_yes);
 
+/* Phase 90: newest rollback record id (time-based id string, lexicographic
+ * max). Returns WT_ERR_NOT_FOUND when the rollback directory is empty. */
+WT_Result wt_rollback_latest_id(wchar_t *out_id, size_t out_cap);
+
 #endif /* WINTUNE_ROLLBACK_H */
