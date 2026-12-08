@@ -52,4 +52,12 @@ WT_Result wt_collect_services(WT_ServiceInfo *out,
 const char *wt_service_state_name(WT_ServiceState state);
 const char *wt_service_start_type_name(WT_ServiceStartType type);
 
+/* Phase 89: count active dependents that Windows would stop if `name` stops.
+ * `sample_utf8` (optional) receives a short comma-separated name list.
+ * Returns WT_ERR_NOT_FOUND when the service does not exist. */
+WT_Result wt_service_query_active_dependents(const wchar_t *name,
+                                             size_t *count_out,
+                                             char *sample_utf8,
+                                             size_t sample_cap);
+
 #endif /* WINTUNE_SERVICES_H */

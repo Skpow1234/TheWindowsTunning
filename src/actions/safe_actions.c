@@ -2,6 +2,7 @@
 #include "actions/rollback.h"
 #include "system/power.h"
 #include "system/privilege.h"
+#include "system/services.h"
 #include "system/startup.h"
 #include "system/tasks.h"
 #include "platform/console.h"
@@ -243,7 +244,8 @@ WT_Result wt_action_restart_service(const wchar_t *name,
     }
 
     SC_HANDLE svc = OpenServiceW(scm, name,
-                                 SERVICE_QUERY_STATUS | SERVICE_STOP | SERVICE_START);
+                                 SERVICE_QUERY_STATUS | SERVICE_STOP |
+                                     SERVICE_START | SERVICE_ENUMERATE_DEPENDENTS);
     if (svc == NULL) {
         DWORD err = GetLastError();
         StringCchPrintfA(msg, msg_cap,
@@ -264,6 +266,33 @@ WT_Result wt_action_restart_service(const wchar_t *name,
         CloseServiceHandle(svc);
         CloseServiceHandle(scm);
         return WT_ERR_WIN32;
+    }
+
+    /* Phase 89: refuse restart when stop would cascade to active dependents. */
+    if (pre_state != SERVICE_STOPPED) {
+        size_t dep_count = 0;
+        char dep_sample[192];
+        WT_Result dep_r = wt_service_query_active_dependents(name, &dep_count,
+                                                             dep_sample,
+                                                             sizeof(dep_sample));
+        if (dep_r == WT_OK && dep_count > 0) {
+            if (dep_sample[0] != '\0') {
+                StringCchPrintfA(msg, msg_cap,
+                                 "Refusing to restart '%ls': %zu active dependent "
+                                 "service(s) would also stop (%s). Stop or restart "
+                                 "dependents deliberately first.",
+                                 name, dep_count, dep_sample);
+            } else {
+                StringCchPrintfA(msg, msg_cap,
+                                 "Refusing to restart '%ls': %zu active dependent "
+                                 "service(s) would also stop. Stop or restart "
+                                 "dependents deliberately first.",
+                                 name, dep_count);
+            }
+            CloseServiceHandle(svc);
+            CloseServiceHandle(scm);
+            return WT_ERR_NOT_SUPPORTED;
+        }
     }
 
     char prompt[256];

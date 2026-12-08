@@ -59,7 +59,8 @@ Mutating commands require confirmation unless `--yes` is explicitly passed.
 - Show diagnostics and generate reports.
 - Export JSON.
 - Switch power plan using the official Power API (to an **existing** scheme).
-- Restart a selected service after confirmation.
+- Restart a selected service after confirmation (refused when stop would
+  cascade to active dependents).
 - Disable or delay a **user-approved** startup entry (per item).
 - Recommend uninstalling software without uninstalling it automatically.
 - Show update status and reboot requirement.

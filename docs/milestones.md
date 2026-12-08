@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–88 are done. See [`roadmap.md`](roadmap.md). Phases 89–120 and
+Phases 0–89 are done. See [`roadmap.md`](roadmap.md). Phases 90–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -396,9 +396,13 @@ available; otherwise a calm unavailable / impact-score fallback.
 
 ### Phase 89 — Service dependents
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Refuse a service restart when stopping it would stop dependents.
+`services restart` queries active dependents via the SCM; if stopping the
+target would also stop others, restart is refused (`not_supported`) with a
+short dependent name sample. Already-stopped services skip the check (start
+only).
 
 ### Phase 90 — Rollback last
 

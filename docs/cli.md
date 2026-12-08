@@ -510,10 +510,13 @@ wintune services restart <name>
 ```
 
 Requires administrator privileges. Critical/security services (Defender,
-firewall, Windows Update, SCM core, etc.) are refused. On success, WinTune
-writes a `service_restart` **audit** rollback record with pre/post state and
-PID (`wintune rollback list`). A restart cannot restore the prior process —
-`rollback apply` on that id explains this and takes no action.
+firewall, Windows Update, SCM core, etc.) are refused. Restart is also refused
+when the service is running and has **active dependents** that Windows would
+stop as part of the stop (Phase 89) — the error lists a short sample of
+dependent names. On success, WinTune writes a `service_restart` **audit**
+rollback record with pre/post state and PID (`wintune rollback list`). A
+restart cannot restore the prior process — `rollback apply` on that id
+explains this and takes no action.
 
 Services are never disabled automatically in v1.
 
