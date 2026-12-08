@@ -306,6 +306,24 @@ wt_add_unit_test(test_file_identity
 )
 target_link_libraries(test_file_identity PRIVATE wintrust version crypt32)
 
+wt_add_unit_test(test_startup_confirm
+    tests/test_startup_confirm.c
+    src/system/startup.c
+    src/system/boot.c
+    src/system/boot_etw.c
+    src/system/services.c
+    src/system/file_identity.c
+    src/core/impact_score.c
+    src/common/error.c
+    src/common/log.c
+    src/platform/paths.c
+    src/platform/time.c
+    src/platform/console.c
+)
+target_link_libraries(test_startup_confirm PRIVATE
+    advapi32 wevtapi wintrust version crypt32 shell32
+)
+
 wt_add_unit_test(test_delay_plan
     tests/test_delay_plan.c
     src/actions/delay_plan.c
@@ -489,6 +507,7 @@ add_custom_target(wintune_tests_all
         test_apply_preview
         test_delay_plan
         test_file_identity
+        test_startup_confirm
         test_impact_score
         test_fleet_pack
 )

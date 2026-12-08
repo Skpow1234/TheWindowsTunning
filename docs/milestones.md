@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–87 are done. See [`roadmap.md`](roadmap.md). Phases 88–120 and
+Phases 0–88 are done. See [`roadmap.md`](roadmap.md). Phases 89–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -387,9 +387,12 @@ rollback, parses its `wintune apply …` action, and runs that single apply
 
 ### Phase 88 — Startup confirm detail
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Show publisher, path, and measured impact in the startup confirm prompt.
+Disable/enable/delay confirms (and startup dry-run previews) include publisher
+(with origin), path, and measured login impact when boot correlation is
+available; otherwise a calm unavailable / impact-score fallback.
 
 ### Phase 89 — Service dependents
 

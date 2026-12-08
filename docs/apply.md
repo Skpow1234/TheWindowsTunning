@@ -77,6 +77,9 @@ Preview fields:
 | `requires_admin` | Whether elevation would be needed |
 | `blocked` | Action would be refused (protected/advisory) |
 
+Startup disable/delay confirms and dry-run summaries also include publisher,
+path, and measured login impact (Phase 88).
+
 Dry-run always stays local (it does not require `--via-service`).
 
 List startup and task ids with `wintune startup` and `wintune startup --include-tasks`.

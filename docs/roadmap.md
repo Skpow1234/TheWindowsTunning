@@ -116,7 +116,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 85 | Apply startup delay (`WT-STARTUP-002`) | Done |
 | 86 | Delay-plan batch confirm | Done |
 | 87 | Doctor `--plan --next` (one reversible apply) | Done |
-| 88–97 | Safe apply completion | Planned |
+| 88 | Startup confirm detail (publisher/path/measured) | Done |
+| 89–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |

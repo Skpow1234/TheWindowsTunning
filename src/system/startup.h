@@ -56,4 +56,13 @@ const char *wt_startup_impact_name(WT_StartupImpact impact);
 void wt_startup_apply_measured(WT_StartupEntry *entries, size_t count,
                                const WT_BootReport *boot);
 
+/* Phase 88: best-effort measured boot attach for a single startup entry. */
+void wt_startup_enrich_confirm_context(WT_StartupEntry *entry);
+
+/* Phase 88: multi-line publisher / path / measured impact for confirms.
+ * Always NUL-terminates when out_cap > 0. */
+void wt_startup_format_confirm_detail(const WT_StartupEntry *entry,
+                                      char *out,
+                                      size_t out_cap);
+
 #endif /* WINTUNE_STARTUP_H */

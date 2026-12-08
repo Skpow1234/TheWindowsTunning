@@ -448,7 +448,7 @@ WT_Result wt_action_set_startup_enabled(const wchar_t *id,
         return WT_ERR_WIN32;
     }
 
-    const WT_StartupEntry *entry = NULL;
+    WT_StartupEntry *entry = NULL;
     for (size_t i = 0; i < count; ++i) {
         if (_wcsicmp(entries[i].id, id) == 0) {
             entry = &entries[i];
@@ -494,13 +494,20 @@ WT_Result wt_action_set_startup_enabled(const wchar_t *id,
         return WT_OK;
     }
 
-    char prompt[320];
-    StringCchPrintfA(prompt, sizeof(prompt), "%s startup entry '%ls'?",
-                     enable ? "Enable" : "Disable", entry->name);
-    if (!wt_action_confirm(prompt, assume_yes)) {
-        StringCchPrintfA(msg, msg_cap, "Cancelled. Startup entry unchanged.");
-        free(entries);
-        return WT_ERR_CANCELLED;
+    /* Phase 88: publisher, path, and measured impact in the confirm. */
+    {
+        char detail[768];
+        char prompt[960];
+        wt_startup_enrich_confirm_context(entry);
+        wt_startup_format_confirm_detail(entry, detail, sizeof(detail));
+        StringCchPrintfA(prompt, sizeof(prompt),
+                         "%s startup entry '%ls'?\n%s",
+                         enable ? "Enable" : "Disable", entry->name, detail);
+        if (!wt_action_confirm(prompt, assume_yes)) {
+            StringCchPrintfA(msg, msg_cap, "Cancelled. Startup entry unchanged.");
+            free(entries);
+            return WT_ERR_CANCELLED;
+        }
     }
 
     WT_Result wr = wt_startup_write_approved(hive_tag, subkey, value_name, enable);
@@ -637,7 +644,13 @@ WT_Result wt_action_set_startup_delay(const wchar_t *id,
         return WT_ERR_WIN32;
     }
 
-    const WT_StartupEntry *entry = wt_startup_find_entry(id, entries, count);
+    WT_StartupEntry *entry = NULL;
+    for (size_t i = 0; i < count; ++i) {
+        if (_wcsicmp(entries[i].id, id) == 0) {
+            entry = &entries[i];
+            break;
+        }
+    }
     if (entry == NULL) {
         StringCchPrintfA(msg, msg_cap,
                          "No startup entry with id '%ls'. "
@@ -662,14 +675,20 @@ WT_Result wt_action_set_startup_delay(const wchar_t *id,
         return WT_ERR_ACCESS_DENIED;
     }
 
-    char prompt[384];
-    StringCchPrintfA(prompt, sizeof(prompt),
-                     "Delay startup entry '%ls' by %lu seconds?",
-                     entry->name, delay_seconds);
-    if (!wt_action_confirm(prompt, assume_yes)) {
-        StringCchPrintfA(msg, msg_cap, "Cancelled. Startup entry unchanged.");
-        free(entries);
-        return WT_ERR_CANCELLED;
+    /* Phase 88: publisher, path, and measured impact in the confirm. */
+    {
+        char detail[768];
+        char prompt[960];
+        wt_startup_enrich_confirm_context(entry);
+        wt_startup_format_confirm_detail(entry, detail, sizeof(detail));
+        StringCchPrintfA(prompt, sizeof(prompt),
+                         "Delay startup entry '%ls' by %lu seconds?\n%s",
+                         entry->name, delay_seconds, detail);
+        if (!wt_action_confirm(prompt, assume_yes)) {
+            StringCchPrintfA(msg, msg_cap, "Cancelled. Startup entry unchanged.");
+            free(entries);
+            return WT_ERR_CANCELLED;
+        }
     }
 
     WT_Result wr = wt_startup_write_delayed(hive_tag, subkey, entry->name,

@@ -5,6 +5,9 @@
 
 #include <windows.h>
 #include <strsafe.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 
 const char *wt_startup_source_name(WT_StartupSource source)
 {
@@ -206,4 +209,88 @@ void wt_startup_apply_measured(WT_StartupEntry *entries, size_t count,
         e->measured_available = 1;
         wt_startup_rescore(e);
     }
+}
+
+void wt_startup_enrich_confirm_context(WT_StartupEntry *entry)
+{
+    WT_BootReport *boot;
+
+    if (entry == NULL || entry->measured_available) {
+        return;
+    }
+    boot = (WT_BootReport *)malloc(sizeof(*boot));
+    if (boot == NULL) {
+        return;
+    }
+    wt_boot_report_init(boot);
+    if (wt_collect_boot_from_event_log(boot) == WT_OK) {
+        wt_startup_apply_measured(entry, 1, boot);
+    }
+    free(boot);
+}
+
+void wt_startup_format_confirm_detail(const WT_StartupEntry *entry,
+                                      char *out,
+                                      size_t out_cap)
+{
+    char name_utf8[128];
+    char publisher[192];
+    char path_utf8[MAX_PATH * 3];
+    char measured[96];
+    const wchar_t *path_w;
+    const wchar_t *name_w;
+
+    if (out == NULL || out_cap == 0) {
+        return;
+    }
+    out[0] = '\0';
+    if (entry == NULL) {
+        return;
+    }
+
+    name_utf8[0] = '\0';
+    name_w = entry->identity.publisher[0] != L'\0' ? entry->identity.publisher
+             : (entry->identity.product_name[0] != L'\0'
+                    ? entry->identity.product_name
+                    : NULL);
+    if (name_w != NULL) {
+        WideCharToMultiByte(CP_UTF8, 0, name_w, -1, name_utf8,
+                            (int)sizeof(name_utf8), NULL, NULL);
+        name_utf8[sizeof(name_utf8) - 1] = '\0';
+        StringCchPrintfA(publisher, sizeof(publisher), "%s (%s)", name_utf8,
+                         wt_publisher_origin_name(entry->identity.origin));
+    } else {
+        StringCchPrintfA(publisher, sizeof(publisher), "unknown (%s, %s)",
+                         wt_publisher_origin_name(entry->identity.origin),
+                         wt_signature_status_name(entry->identity.signature));
+    }
+
+    path_w = entry->identity.path[0] != L'\0' ? entry->identity.path
+                                              : entry->command;
+    path_utf8[0] = '\0';
+    if (path_w != NULL && path_w[0] != L'\0') {
+        WideCharToMultiByte(CP_UTF8, 0, path_w, -1, path_utf8,
+                            (int)sizeof(path_utf8), NULL, NULL);
+        path_utf8[sizeof(path_utf8) - 1] = '\0';
+    } else {
+        StringCchCopyA(path_utf8, sizeof(path_utf8), "(path unavailable)");
+    }
+
+    if (entry->measured_available) {
+        StringCchPrintfA(measured, sizeof(measured),
+                         "Measured login impact: ~%lu ms", entry->measured_ms);
+    } else if (entry->impact_score > 0) {
+        StringCchPrintfA(measured, sizeof(measured),
+                         "Measured login impact: unavailable (impact score %d/100)",
+                         entry->impact_score);
+    } else {
+        StringCchCopyA(measured, sizeof(measured),
+                       "Measured login impact: unavailable");
+    }
+
+    StringCchPrintfA(out, out_cap,
+                     "  Publisher: %s\n"
+                     "  Path: %s\n"
+                     "  %s",
+                     publisher, path_utf8, measured);
 }

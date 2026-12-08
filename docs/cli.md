@@ -267,7 +267,8 @@ wintune startup --measured
 wintune startup --interactive
 ```
 
-Actions (confirmation required unless `--yes`):
+Actions (confirmation required unless `--yes`). Confirm prompts (Phase 88)
+show publisher, path, and measured login impact when available:
 
 ```bash
 wintune startup disable "<id>"

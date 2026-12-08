@@ -82,9 +82,9 @@ static int wt_startup_read_enabled(const wchar_t *hive_tag,
     return enabled;
 }
 
-static const WT_StartupEntry *wt_find_startup(const wchar_t *id,
-                                              WT_StartupEntry *entries,
-                                              size_t count)
+static WT_StartupEntry *wt_find_startup(const wchar_t *id,
+                                        WT_StartupEntry *entries,
+                                        size_t count)
 {
     for (size_t i = 0; i < count; ++i) {
         if (_wcsicmp(entries[i].id, id) == 0) {
@@ -92,6 +92,23 @@ static const WT_StartupEntry *wt_find_startup(const wchar_t *id,
         }
     }
     return NULL;
+}
+
+/* Phase 88: append publisher/path/measured lines to preview summary. */
+static void wt_preview_append_startup_detail(WT_StartupEntry *entry,
+                                             WT_ApplyPreview *out)
+{
+    char detail[400];
+    if (entry == NULL || out == NULL) {
+        return;
+    }
+    wt_startup_enrich_confirm_context(entry);
+    wt_startup_format_confirm_detail(entry, detail, sizeof(detail));
+    if (detail[0] == '\0') {
+        return;
+    }
+    StringCchCatA(out->summary, sizeof(out->summary), "\n");
+    StringCchCatA(out->summary, sizeof(out->summary), detail);
 }
 
 static const WT_ScheduledTask *wt_find_task(const wchar_t *id,
@@ -194,7 +211,7 @@ WT_Result wt_apply_preview_startup_enabled(const wchar_t *id, int enable,
         return WT_ERR_WIN32;
     }
 
-    const WT_StartupEntry *entry = wt_find_startup(id, entries, count);
+    WT_StartupEntry *entry = wt_find_startup(id, entries, count);
     if (entry == NULL) {
         StringCchPrintfA(out->summary, sizeof(out->summary),
                          "No startup entry with id '%ls'.", id);
@@ -242,6 +259,7 @@ WT_Result wt_apply_preview_startup_enabled(const wchar_t *id, int enable,
                      "Would %s startup entry '%ls'%s.",
                      enable ? "enable" : "disable", entry->name,
                      out->requires_admin ? " (requires administrator)" : "");
+    wt_preview_append_startup_detail(entry, out);
     free(entries);
     return WT_OK;
 }
@@ -272,7 +290,7 @@ WT_Result wt_apply_preview_startup_delay(const wchar_t *id,
         return WT_ERR_WIN32;
     }
 
-    const WT_StartupEntry *entry = wt_find_startup(id, entries, count);
+    WT_StartupEntry *entry = wt_find_startup(id, entries, count);
     if (entry == NULL) {
         StringCchPrintfA(out->summary, sizeof(out->summary),
                          "No startup entry with id '%ls'.", id);
@@ -304,6 +322,7 @@ WT_Result wt_apply_preview_startup_delay(const wchar_t *id,
                      "Would delay startup entry '%ls' by %lu seconds%s.",
                      entry->name, delay_seconds,
                      out->requires_admin ? " (requires administrator)" : "");
+    wt_preview_append_startup_detail(entry, out);
     free(entries);
     return WT_OK;
 }
