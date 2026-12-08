@@ -168,12 +168,59 @@ static int wt_power_show(const WT_CliOptions *opts, const WT_PowerInfo *p)
     } else {
         printf("\nThe current power plan looks appropriate for the power source.\n");
     }
-    printf("Power mode is recorded only. This command does not change it.\n");
+    if (wt_power_mode_set_available()) {
+        printf("Change mode with: wintune power --set-mode "
+               "best_performance|balanced|better_performance|best_efficiency\n");
+    } else {
+        printf("Power mode set requires Windows 11 "
+               "(PowerSetUserConfigured*PowerMode).\n");
+    }
     return 0;
 }
 
 int wt_cmd_power(const WT_CliOptions *opts)
 {
+    if (opts != NULL && opts->set_mode != NULL) {
+        WT_PowerMode target = wt_power_mode_from_token(opts->set_mode);
+        char msg[512] = {0};
+        WT_Result r;
+
+        if (target == WT_POWER_MODE_UNKNOWN) {
+            fwprintf(stderr,
+                     L"wintune: unknown power mode '%ls'.\n"
+                     L"Use best_efficiency | balanced | better_performance | "
+                     L"best_performance.\n",
+                     opts->set_mode);
+            return wt_cli_exit_usage(opts, L"power", "unknown power mode");
+        }
+        if (opts->set_value != NULL) {
+            fprintf(stderr,
+                    "wintune: use either --set <plan> or --set-mode <mode>, "
+                    "not both\n");
+            return wt_cli_exit_usage(opts, L"power",
+                                     "cannot combine --set and --set-mode");
+        }
+        if (opts->dry_run) {
+            WT_ApplyPreview preview;
+            r = wt_apply_preview_power_mode(target, &preview);
+            if (wt_cli_is_json_mode(opts)) {
+                wt_apply_preview_print_json(stdout, &preview);
+            } else {
+                wt_apply_preview_print_text(stdout, &preview);
+            }
+            return wt_cli_exit_from_result(opts, r, L"power",
+                                           preview.summary[0] != '\0'
+                                               ? preview.summary
+                                               : NULL);
+        }
+        r = wt_action_set_power_mode(target, opts->yes, msg, sizeof(msg));
+        if (msg[0] != '\0' && !wt_cli_is_json_mode(opts)) {
+            printf("%s\n", msg);
+        }
+        return wt_cli_exit_from_result(opts, r, L"power",
+                                       msg[0] != '\0' ? msg : NULL);
+    }
+
     if (opts != NULL && opts->set_value != NULL) {
         WT_PowerScheme target = wt_power_scheme_from_token(opts->set_value);
         if (target == WT_POWER_UNKNOWN) {

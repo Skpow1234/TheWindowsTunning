@@ -177,6 +177,14 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
             if (i + 1 < argc) opts->set_value = argv[++i];
             else { fprintf(stderr, "wintune: --set requires a plan name\n"); return WT_EXIT_USAGE; }
         }
+        else if (wcscmp(t, L"--set-mode") == 0) {
+            if (i + 1 < argc) {
+                opts->set_mode = argv[++i];
+            } else {
+                fprintf(stderr, "wintune: --set-mode requires a mode name\n");
+                return WT_EXIT_USAGE;
+            }
+        }
         else if (wcscmp(t, L"--format") == 0) {
             if (i + 1 < argc) opts->format = argv[++i];
             else { fprintf(stderr, "wintune: --format requires text or json\n"); return WT_EXIT_USAGE; }

@@ -200,15 +200,17 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"power",
-        "Show power plan; optional --set changes it",
-        "Show power plan; optional --set switches to an existing Windows plan.",
+        "Show power plan; optional --set / --set-mode",
+        "Show power plan; --set changes plan; --set-mode changes Win11 slider.",
         "subcommands",
         "wintune power [--json]\n"
-        "wintune power --set balanced|performance|saver [--yes] [--dry-run]",
-        "  (default)           Read-only plan + rates\n"
-        "  --set <plan>        Mutating switch to existing plan\n"
+        "wintune power --set balanced|performance|saver [--yes] [--dry-run]\n"
+        "wintune power --set-mode best_performance|balanced|... [--yes] [--dry-run]",
+        "  (default)           Read-only plan + rates + mode\n"
+        "  --set <plan>        Mutating classic power plan\n"
+        "  --set-mode <mode>   Mutating Windows 11 power-mode slider\n"
         "  --yes / --dry-run / --json",
-        "0 ok; 2 usage; 10 cancelled; 20 error"
+        "0 ok; 2 usage; 10 cancelled; 13 not_supported; 20 error"
     },
     {
         L"apply",

@@ -532,6 +532,8 @@ wintune power
 wintune power --set balanced
 wintune power --set performance
 wintune power --set saver
+wintune power --set-mode best_performance
+wintune power --set-mode balanced --dry-run
 wintune power --json
 ```
 
@@ -540,8 +542,10 @@ reports one (discharge or charge), estimated remaining time while draining,
 whether the active plan caps processor max state, and the Windows 11 power
 mode for AC and battery. JSON includes `rate_mw`, `processor_max_pct_ac` /
 `_dc`, `processor_capped`, `power_mode`, `power_mode_ac`, and
-`power_mode_dc`. `--set` changes an existing power plan only. It does not
-change the power mode.
+`power_mode_dc`. `--set` changes an existing power **plan**. `--set-mode`
+(Phase 91) changes the Windows 11 power-mode **slider** for the current
+source (AC or battery) and writes a reversible `power_mode_change` record.
+They are separate; do not pass both flags together.
 
 ```text
 Current power plan: Balanced

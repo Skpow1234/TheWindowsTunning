@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–90 are done. See [`roadmap.md`](roadmap.md). Phases 91–120 and
+Phases 0–91 are done. See [`roadmap.md`](roadmap.md). Phases 92–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -414,9 +414,13 @@ same confirmed apply path as `rollback apply <id>`.
 
 ### Phase 91 — Power mode change
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Write a reversible power-mode change, separate from the classic power scheme.
+`power --set-mode` / `apply WT-POWER-MODE-001|002` call
+`PowerSetUserConfiguredAC/DCPowerMode` for the current source only, with
+`power_mode_change` rollback (`AC|guid` / `DC|guid`). Windows 10 returns
+`not_supported`.
 
 ### Phase 92 — Snooze a finding
 

@@ -6,16 +6,29 @@
 #include <strsafe.h>
 
 static const WT_ApplySpec g_apply_specs[] = {
-    { L"WT-POWER-001", WT_APPLY_POWER_SCHEME, WT_POWER_HIGH_PERF, 0 },
-    { L"WT-POWER-002", WT_APPLY_POWER_SCHEME, WT_POWER_BALANCED, 0 },
+    { L"WT-POWER-001", WT_APPLY_POWER_SCHEME, WT_POWER_HIGH_PERF,
+      WT_POWER_MODE_UNKNOWN, 0 },
+    { L"WT-POWER-002", WT_APPLY_POWER_SCHEME, WT_POWER_BALANCED,
+      WT_POWER_MODE_UNKNOWN, 0 },
+    /* Phase 91: Windows 11 power-mode slider (not the classic plan). */
+    { L"WT-POWER-MODE-001", WT_APPLY_POWER_MODE, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_BEST_PERFORMANCE, 0 },
+    { L"WT-POWER-MODE-002", WT_APPLY_POWER_MODE, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_BALANCED, 0 },
     /* Phase 84: measured startup impact uses the same StartupApproved path. */
-    { L"WT-STARTUP-001", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
-    { L"WT-STARTUP-DISABLE", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN, 0 },
+    { L"WT-STARTUP-001", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 0 },
+    { L"WT-STARTUP-DISABLE", WT_APPLY_STARTUP_DISABLE, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 0 },
     /* Phase 85: high-impact startup review uses StartupApproved delay. */
-    { L"WT-STARTUP-002", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN, 30 },
-    { L"WT-STARTUP-DELAY", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN, 30 },
-    { L"WT-TASK-DISABLE", WT_APPLY_TASK_DISABLE, WT_POWER_UNKNOWN, 0 },
-    { L"WT-TASK-DELAY", WT_APPLY_TASK_DELAY, WT_POWER_UNKNOWN, 30 },
+    { L"WT-STARTUP-002", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 30 },
+    { L"WT-STARTUP-DELAY", WT_APPLY_STARTUP_DELAY, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 30 },
+    { L"WT-TASK-DISABLE", WT_APPLY_TASK_DISABLE, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 0 },
+    { L"WT-TASK-DELAY", WT_APPLY_TASK_DELAY, WT_POWER_UNKNOWN,
+      WT_POWER_MODE_UNKNOWN, 30 },
 };
 
 static const wchar_t *g_advisory_ids[] = {
@@ -113,6 +126,9 @@ WT_Result wt_apply_from_request(const WT_ApplyRequest *req)
         case WT_APPLY_POWER_SCHEME:
             return wt_action_set_power_plan(spec->power_scheme, req->assume_yes,
                                           msg, msg_cap);
+        case WT_APPLY_POWER_MODE:
+            return wt_action_set_power_mode(spec->power_mode, req->assume_yes,
+                                            msg, msg_cap);
         case WT_APPLY_STARTUP_DISABLE:
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
                 StringCchPrintfA(msg, msg_cap,

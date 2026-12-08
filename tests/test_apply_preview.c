@@ -55,6 +55,21 @@ int main(void)
                "preview from request power");
     expect_true(preview.summary[0] != '\0', "request summary");
 
+    /* Phase 91: power-mode preview is applyable when the OS supports it. */
+    req.rec_id = L"WT-POWER-MODE-001";
+    {
+        WT_Result pr = wt_apply_preview_from_request(&req, &preview);
+        expect_true(wt_apply_spec_lookup(L"WT-POWER-MODE-001") != NULL,
+                    "power-mode-001 in map");
+        expect_true(pr == WT_OK || pr == WT_ERR_NOT_SUPPORTED,
+                    "power-mode preview ok or unsupported");
+        if (pr == WT_OK) {
+            expect_true(wcsstr(preview.action_type, L"power_mode") != NULL ||
+                            wcscmp(preview.action_type, L"power_mode_change") == 0,
+                        "power-mode action type");
+        }
+    }
+
     req.rec_id = L"WT-MEMORY-001";
     expect_int(wt_apply_preview_from_request(&req, &preview),
                WT_ERR_NOT_SUPPORTED, "advisory preview");

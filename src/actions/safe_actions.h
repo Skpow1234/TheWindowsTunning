@@ -22,6 +22,12 @@ WT_Result wt_action_set_power_plan(WT_PowerScheme target,
                                    int assume_yes,
                                    char *msg, size_t msg_cap);
 
+/* Phase 91: set Windows 11 power-mode slider for the current power source
+ * (AC or battery). Separate from the classic power plan. Writes rollback. */
+WT_Result wt_action_set_power_mode(WT_PowerMode target,
+                                   int assume_yes,
+                                   char *msg, size_t msg_cap);
+
 /* Restarts a Windows service (stop, then start) after confirmation. Requires
  * elevation. Refuses a small denylist of critical/security services, and
  * refuses when stop would cascade to active dependents (Phase 89). On

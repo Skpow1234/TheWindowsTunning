@@ -603,10 +603,12 @@ plan. JSON keys `power_mode`, `power_mode_ac`, and `power_mode_dc` are
 They are null when the export is missing (Windows 10) or the call fails.
 `power_mode` is the slider for the current source. `rate_mw` stays the
 battery rate: negative while draining, positive while charging, null when
-no battery answered. WinTune does not call `PowerSetUserConfiguredACPowerMode`
-or `PowerSetUserConfiguredDCPowerMode`.
+no battery answered. Phase 91 adds optional writes via
+`PowerSetUserConfiguredACPowerMode` / `PowerSetUserConfiguredDCPowerMode`
+(`wintune power --set-mode` / `WT-POWER-MODE-001|002`), with rollback. Collect
+paths remain read-only.
 
-Recommendations use existing Windows plans only (`WT-POWER-001`/`002` apply;
+Recommendations still use existing Windows plans (`WT-POWER-001`/`002` apply;
 `WT-POWER-003`/`004` are advisory). WinTune never edits fan curves or firmware.
 
 The previous scheme is preserved as rollback metadata before any plan change.

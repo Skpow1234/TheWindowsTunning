@@ -182,6 +182,79 @@ WT_Result wt_apply_preview_power(WT_PowerScheme target, WT_ApplyPreview *out)
     return WT_OK;
 }
 
+WT_Result wt_apply_preview_power_mode(WT_PowerMode target, WT_ApplyPreview *out)
+{
+    WT_PowerInfo cur;
+    WT_PowerMode cur_mode;
+    int cur_ok = 0;
+    int on_ac;
+    wchar_t prev_guid[64];
+    wchar_t new_guid[64];
+
+    if (out == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    wt_apply_preview_init(out);
+    if (target == WT_POWER_MODE_UNKNOWN) {
+        StringCchCopyA(out->summary, sizeof(out->summary),
+                       "Unknown power mode target.");
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    if (!wt_power_mode_set_available()) {
+        out->blocked = 1;
+        StringCchCopyA(out->summary, sizeof(out->summary),
+                       "Power mode changes require Windows 11.");
+        return WT_ERR_NOT_SUPPORTED;
+    }
+
+    if (target == WT_POWER_MODE_BEST_EFFICIENCY ||
+        target == WT_POWER_MODE_BALANCED) {
+        wt_preview_set_rec(out, L"WT-POWER-MODE-002", NULL);
+    } else {
+        wt_preview_set_rec(out, L"WT-POWER-MODE-001", NULL);
+    }
+    StringCchCopyW(out->action_type, ARRAYSIZE(out->action_type),
+                   WT_ROLLBACK_TYPE_POWER_MODE);
+    out->rollback_available = 1;
+
+    if (wt_collect_power_info(&cur) != WT_OK) {
+        StringCchCopyA(out->summary, sizeof(out->summary),
+                       "Could not read the current power mode.");
+        return WT_ERR_WIN32;
+    }
+    on_ac = (cur.on_ac == 0) ? 0 : 1;
+    cur_mode = wt_power_active_mode(&cur, &cur_ok);
+    if (!cur_ok) {
+        cur_mode = on_ac ? cur.mode_ac : cur.mode_dc;
+    }
+    (void)wt_power_mode_guid_string(cur_mode, prev_guid, ARRAYSIZE(prev_guid));
+    (void)wt_power_mode_guid_string(target, new_guid, ARRAYSIZE(new_guid));
+    StringCchPrintfW(out->previous_value, ARRAYSIZE(out->previous_value),
+                     L"%s|%s", on_ac ? L"AC" : L"DC", prev_guid);
+    StringCchPrintfW(out->new_value, ARRAYSIZE(out->new_value),
+                     L"%s|%s", on_ac ? L"AC" : L"DC", new_guid);
+    StringCchPrintfW(out->description, ARRAYSIZE(out->description),
+                     L"Power mode (%ls): %hs -> %hs",
+                     on_ac ? L"AC" : L"DC",
+                     wt_power_mode_label(cur_mode),
+                     wt_power_mode_label(target));
+
+    if (cur_ok && cur_mode == target) {
+        out->would_mutate = 0;
+        StringCchPrintfA(out->summary, sizeof(out->summary),
+                         "Power mode is already '%s'. No change would be made.",
+                         wt_power_mode_label(target));
+        return WT_OK;
+    }
+    out->would_mutate = 1;
+    StringCchPrintfA(out->summary, sizeof(out->summary),
+                     "Would switch %s power mode from '%s' to '%s'.",
+                     on_ac ? "AC" : "battery",
+                     wt_power_mode_label(cur_mode),
+                     wt_power_mode_label(target));
+    return WT_OK;
+}
+
 WT_Result wt_apply_preview_startup_enabled(const wchar_t *id, int enable,
                                            WT_ApplyPreview *out)
 {
@@ -489,6 +562,8 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
         switch (spec->kind) {
         case WT_APPLY_POWER_SCHEME:
             return wt_apply_preview_power(spec->power_scheme, out);
+        case WT_APPLY_POWER_MODE:
+            return wt_apply_preview_power_mode(spec->power_mode, out);
         case WT_APPLY_STARTUP_DISABLE:
             if (req->target_id == NULL || req->target_id[0] == L'\0') {
                 StringCchPrintfA(out->summary, sizeof(out->summary),

@@ -33,6 +33,7 @@ static const GUID WT_GUID_MODE_BEST_PERFORMANCE =
     {0xded574b5, 0x45a0, 0x4f42, {0x87, 0x37, 0x46, 0x34, 0x5c, 0x09, 0xc2, 0x38}};
 
 typedef DWORD (WINAPI *WT_PowerGetModeFn)(GUID *mode);
+typedef DWORD (WINAPI *WT_PowerSetModeFn)(const GUID *mode);
 
 static const GUID *wt_power_scheme_guid(WT_PowerScheme scheme)
 {
@@ -423,4 +424,140 @@ WT_Result wt_power_set_active_guid_string(const wchar_t *guid_str)
         return WT_ERR_ACCESS_DENIED;
     }
     return (rc == ERROR_SUCCESS) ? WT_OK : WT_ERR_WIN32;
+}
+
+static const GUID *wt_power_mode_guid(WT_PowerMode mode)
+{
+    switch (mode) {
+    case WT_POWER_MODE_BEST_EFFICIENCY:    return &WT_GUID_MODE_BEST_EFFICIENCY;
+    case WT_POWER_MODE_BALANCED:           return &WT_GUID_MODE_BALANCED;
+    case WT_POWER_MODE_BETTER_PERFORMANCE: return &WT_GUID_MODE_BETTER_PERFORMANCE;
+    case WT_POWER_MODE_BEST_PERFORMANCE:   return &WT_GUID_MODE_BEST_PERFORMANCE;
+    default:                               return NULL;
+    }
+}
+
+WT_PowerMode wt_power_mode_from_token(const wchar_t *token)
+{
+    if (token == NULL || token[0] == L'\0') {
+        return WT_POWER_MODE_UNKNOWN;
+    }
+    if (_wcsicmp(token, L"best_efficiency") == 0 ||
+        _wcsicmp(token, L"efficiency") == 0 ||
+        _wcsicmp(token, L"better_battery") == 0) {
+        return WT_POWER_MODE_BEST_EFFICIENCY;
+    }
+    if (_wcsicmp(token, L"balanced") == 0) {
+        return WT_POWER_MODE_BALANCED;
+    }
+    if (_wcsicmp(token, L"better_performance") == 0 ||
+        _wcsicmp(token, L"better") == 0) {
+        return WT_POWER_MODE_BETTER_PERFORMANCE;
+    }
+    if (_wcsicmp(token, L"best_performance") == 0 ||
+        _wcsicmp(token, L"performance") == 0 ||
+        _wcsicmp(token, L"best") == 0) {
+        return WT_POWER_MODE_BEST_PERFORMANCE;
+    }
+    return WT_POWER_MODE_UNKNOWN;
+}
+
+int wt_power_mode_set_available(void)
+{
+    HMODULE mod = GetModuleHandleW(L"powrprof.dll");
+    if (mod == NULL) {
+        mod = LoadLibraryW(L"powrprof.dll");
+    }
+    if (mod == NULL) {
+        return 0;
+    }
+    return GetProcAddress(mod, "PowerSetUserConfiguredACPowerMode") != NULL &&
+           GetProcAddress(mod, "PowerSetUserConfiguredDCPowerMode") != NULL;
+}
+
+WT_Result wt_power_mode_guid_string(WT_PowerMode mode, wchar_t *out, size_t count)
+{
+    const GUID *g = wt_power_mode_guid(mode);
+    if (out == NULL || count == 0 || g == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    return wt_guid_to_string(g, out, count);
+}
+
+WT_Result wt_power_set_user_mode(WT_PowerMode mode, int on_ac)
+{
+    const GUID *g = wt_power_mode_guid(mode);
+    HMODULE mod;
+    WT_PowerSetModeFn set_fn;
+    GUID local;
+    DWORD rc;
+
+    if (g == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    mod = GetModuleHandleW(L"powrprof.dll");
+    if (mod == NULL) {
+        mod = LoadLibraryW(L"powrprof.dll");
+    }
+    if (mod == NULL) {
+        return WT_ERR_NOT_SUPPORTED;
+    }
+    set_fn = (WT_PowerSetModeFn)GetProcAddress(
+        mod, on_ac ? "PowerSetUserConfiguredACPowerMode"
+                   : "PowerSetUserConfiguredDCPowerMode");
+    if (set_fn == NULL) {
+        return WT_ERR_NOT_SUPPORTED;
+    }
+    local = *g;
+    rc = set_fn(&local);
+    if (rc == ERROR_ACCESS_DENIED) {
+        return WT_ERR_ACCESS_DENIED;
+    }
+    if (rc == ERROR_INVALID_PARAMETER || rc == ERROR_NOT_SUPPORTED) {
+        return WT_ERR_NOT_SUPPORTED;
+    }
+    return (rc == ERROR_SUCCESS) ? WT_OK : WT_ERR_WIN32;
+}
+
+WT_Result wt_power_set_user_mode_guid_string(const wchar_t *guid_str, int on_ac)
+{
+    GUID g;
+    WT_Result r;
+    if (guid_str == NULL || guid_str[0] == L'\0') {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    r = wt_guid_from_string(guid_str, &g);
+    if (r != WT_OK) {
+        return r;
+    }
+    {
+        WT_PowerMode mode = wt_power_mode_from_guid(&g);
+        if (mode == WT_POWER_MODE_UNKNOWN &&
+            !IsEqualGUID(&g, &WT_GUID_MODE_BALANCED)) {
+            /* Still try raw GUID restore for forward compatibility. */
+        }
+        (void)mode;
+    }
+    {
+        HMODULE mod = GetModuleHandleW(L"powrprof.dll");
+        WT_PowerSetModeFn set_fn;
+        DWORD rc;
+        if (mod == NULL) {
+            mod = LoadLibraryW(L"powrprof.dll");
+        }
+        if (mod == NULL) {
+            return WT_ERR_NOT_SUPPORTED;
+        }
+        set_fn = (WT_PowerSetModeFn)GetProcAddress(
+            mod, on_ac ? "PowerSetUserConfiguredACPowerMode"
+                       : "PowerSetUserConfiguredDCPowerMode");
+        if (set_fn == NULL) {
+            return WT_ERR_NOT_SUPPORTED;
+        }
+        rc = set_fn(&g);
+        if (rc == ERROR_ACCESS_DENIED) {
+            return WT_ERR_ACCESS_DENIED;
+        }
+        return (rc == ERROR_SUCCESS) ? WT_OK : WT_ERR_WIN32;
+    }
 }

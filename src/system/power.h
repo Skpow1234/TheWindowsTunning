@@ -41,7 +41,7 @@ typedef struct WT_PowerInfo {
     int processor_max_pct_dc;   /* plan PROCTHROTTLEMAX on DC; -1 n/a */
     int processor_capped;       /* 1 when active source plan max < 100 */
 
-    /* Phase 61 — Windows 11 power mode (read-only; never changed here). */
+    /* Phase 61 — Windows 11 power mode (Phase 91 can change via set APIs). */
     WT_PowerMode mode_ac;
     WT_PowerMode mode_dc;
     int mode_ac_ok;             /* 1 when the AC slider was read */
@@ -50,8 +50,7 @@ typedef struct WT_PowerInfo {
 
 /* Reads the active power scheme (matched by GUID, locale-independent), power
  * source, battery budget (SYSTEM_BATTERY_STATE), plan processor caps, and the
- * Windows 11 power-mode slider for AC and battery. Read-only; never changes
- * the plan or the power mode. */
+ * Windows 11 power-mode slider for AC and battery. Collect is read-only. */
 WT_Result wt_collect_power_info(WT_PowerInfo *out);
 
 /* Stable JSON token for a power mode. "unknown" when the GUID was read but
@@ -90,5 +89,24 @@ WT_Result wt_power_set_active_scheme(WT_PowerScheme scheme);
 /* Switches the active power scheme by canonical GUID string. Used by rollback
  * to restore a previously active scheme exactly (including custom plans). */
 WT_Result wt_power_set_active_guid_string(const wchar_t *guid_str);
+
+/* Phase 91 — Windows 11 power-mode slider (distinct from power plan). */
+
+/* Maps CLI tokens: best_efficiency|balanced|better_performance|best_performance
+ * (and short aliases). Returns WT_POWER_MODE_UNKNOWN when unrecognized. */
+WT_PowerMode wt_power_mode_from_token(const wchar_t *token);
+
+/* 1 when PowerSetUserConfigured*PowerMode exports are available. */
+int wt_power_mode_set_available(void);
+
+/* Writes the mode GUID as a canonical "{8-4-4-4-12}" string. */
+WT_Result wt_power_mode_guid_string(WT_PowerMode mode, wchar_t *out, size_t count);
+
+/* Sets the user-configured power mode for AC (on_ac!=0) or DC (on_ac==0).
+ * Returns WT_ERR_NOT_SUPPORTED when the OS lacks the API (e.g. Windows 10). */
+WT_Result wt_power_set_user_mode(WT_PowerMode mode, int on_ac);
+
+/* Restores a prior mode from a GUID string for AC/DC (`on_ac`). */
+WT_Result wt_power_set_user_mode_guid_string(const wchar_t *guid_str, int on_ac);
 
 #endif /* WINTUNE_POWER_H */

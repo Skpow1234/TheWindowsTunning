@@ -138,6 +138,121 @@ WT_Result wt_action_set_power_plan(WT_PowerScheme target,
     return WT_OK;
 }
 
+WT_Result wt_action_set_power_mode(WT_PowerMode target,
+                                   int assume_yes,
+                                   char *msg, size_t msg_cap)
+{
+    WT_PowerInfo cur;
+    WT_PowerMode cur_mode;
+    int cur_ok = 0;
+    int on_ac;
+    wchar_t prev_guid[64];
+    wchar_t new_guid[64];
+    char prompt[320];
+    WT_Result r;
+    WT_RollbackRecord rec;
+
+    if (msg != NULL && msg_cap > 0) {
+        msg[0] = '\0';
+    }
+    if (target == WT_POWER_MODE_UNKNOWN) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    if (!wt_power_mode_set_available()) {
+        StringCchPrintfA(msg, msg_cap,
+                         "Power mode changes require Windows 11 "
+                         "(PowerSetUserConfigured*PowerMode).");
+        return WT_ERR_NOT_SUPPORTED;
+    }
+
+    if (wt_collect_power_info(&cur) != WT_OK) {
+        StringCchPrintfA(msg, msg_cap, "Could not read the current power mode.");
+        return WT_ERR_WIN32;
+    }
+
+    on_ac = (cur.on_ac == 0) ? 0 : 1;
+    cur_mode = wt_power_active_mode(&cur, &cur_ok);
+    if (cur_ok && cur_mode == target) {
+        StringCchPrintfA(msg, msg_cap,
+                         "Power mode is already '%s' (%s). No change made.",
+                         wt_power_mode_label(target),
+                         on_ac ? "AC" : "battery");
+        return WT_OK;
+    }
+
+    prev_guid[0] = L'\0';
+    if (cur_ok) {
+        (void)wt_power_mode_guid_string(cur_mode, prev_guid, ARRAYSIZE(prev_guid));
+    } else if (on_ac && cur.mode_ac_ok) {
+        (void)wt_power_mode_guid_string(cur.mode_ac, prev_guid, ARRAYSIZE(prev_guid));
+        cur_mode = cur.mode_ac;
+    } else if (!on_ac && cur.mode_dc_ok) {
+        (void)wt_power_mode_guid_string(cur.mode_dc, prev_guid, ARRAYSIZE(prev_guid));
+        cur_mode = cur.mode_dc;
+    }
+    if (prev_guid[0] == L'\0') {
+        (void)wt_power_mode_guid_string(WT_POWER_MODE_BALANCED, prev_guid,
+                                        ARRAYSIZE(prev_guid));
+        cur_mode = WT_POWER_MODE_BALANCED;
+    }
+    if (wt_power_mode_guid_string(target, new_guid, ARRAYSIZE(new_guid)) != WT_OK) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+
+    StringCchPrintfA(prompt, sizeof(prompt),
+                     "Switch %s power mode from '%s' to '%s'?\n"
+                     "  (This is the Windows 11 slider — not the power plan.)",
+                     on_ac ? "AC" : "battery",
+                     wt_power_mode_label(cur_mode),
+                     wt_power_mode_label(target));
+    if (!wt_action_confirm(prompt, assume_yes)) {
+        StringCchPrintfA(msg, msg_cap, "Cancelled. Power mode unchanged.");
+        return WT_ERR_CANCELLED;
+    }
+
+    r = wt_power_set_user_mode(target, on_ac);
+    if (r != WT_OK) {
+        StringCchPrintfA(msg, msg_cap, "Failed to set power mode (%s).",
+                         wt_result_to_string(r));
+        return r;
+    }
+
+    ZeroMemory(&rec, sizeof(rec));
+    StringCchCopyW(rec.action_type, ARRAYSIZE(rec.action_type),
+                   WT_ROLLBACK_TYPE_POWER_MODE);
+    if (target == WT_POWER_MODE_BEST_EFFICIENCY ||
+        target == WT_POWER_MODE_BALANCED) {
+        StringCchCopyW(rec.action_id, ARRAYSIZE(rec.action_id),
+                       L"WT-POWER-MODE-002");
+    } else {
+        StringCchCopyW(rec.action_id, ARRAYSIZE(rec.action_id),
+                       L"WT-POWER-MODE-001");
+    }
+    StringCchPrintfW(rec.description, ARRAYSIZE(rec.description),
+                     L"Power mode (%ls): %hs -> %hs",
+                     on_ac ? L"AC" : L"DC",
+                     wt_power_mode_label(cur_mode),
+                     wt_power_mode_label(target));
+    /* previous_value: "AC|guid" or "DC|guid" for rollback. */
+    StringCchPrintfW(rec.previous_value, ARRAYSIZE(rec.previous_value),
+                     L"%s|%s", on_ac ? L"AC" : L"DC", prev_guid);
+    StringCchPrintfW(rec.new_value, ARRAYSIZE(rec.new_value),
+                     L"%s|%s", on_ac ? L"AC" : L"DC", new_guid);
+
+    if (wt_rollback_write(&rec) == WT_OK) {
+        StringCchPrintfA(msg, msg_cap,
+                         "Switched %s power mode to '%s'. Rollback id: %ls",
+                         on_ac ? "AC" : "battery",
+                         wt_power_mode_label(target), rec.id);
+    } else {
+        StringCchPrintfA(msg, msg_cap,
+                         "Switched %s power mode to '%s'. (rollback not saved)",
+                         on_ac ? "AC" : "battery",
+                         wt_power_mode_label(target));
+    }
+    return WT_OK;
+}
+
 /* ---- service restart ----------------------------------------------------- */
 
 /* Services we refuse to restart: stopping these mid-session can destabilize

@@ -10,6 +10,7 @@
 typedef enum WT_ApplyKind {
     WT_APPLY_NONE = 0,
     WT_APPLY_POWER_SCHEME,
+    WT_APPLY_POWER_MODE,
     WT_APPLY_STARTUP_DISABLE,
     WT_APPLY_STARTUP_DELAY,
     WT_APPLY_TASK_DISABLE,
@@ -21,6 +22,7 @@ typedef struct WT_ApplySpec {
     const wchar_t *rec_id;
     WT_ApplyKind kind;
     WT_PowerScheme power_scheme;
+    WT_PowerMode power_mode; /* Phase 91 */
     unsigned long default_delay_seconds;
 } WT_ApplySpec;
 

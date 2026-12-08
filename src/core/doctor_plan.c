@@ -53,7 +53,9 @@ int wt_doctor_step_is_applyable(const WT_Recommendation *rec)
         return 0;
     }
     if (strcmp(rec->id, "WT-POWER-001") == 0 ||
-        strcmp(rec->id, "WT-POWER-002") == 0) {
+        strcmp(rec->id, "WT-POWER-002") == 0 ||
+        strcmp(rec->id, "WT-POWER-MODE-001") == 0 ||
+        strcmp(rec->id, "WT-POWER-MODE-002") == 0) {
         return 1;
     }
     if (strncmp(rec->action, "wintune apply WT-STARTUP-001", 27) == 0 ||

@@ -67,6 +67,7 @@ typedef struct WT_CliOptions {
 
     /* power */
     const wchar_t *set_value;   /* --set <plan>  (NULL = not given) */
+    const wchar_t *set_mode;    /* --set-mode <mode> (Phase 91; NULL = not given) */
 
     /* report */
     const wchar_t *format;      /* --format text|json  (NULL = default) */

@@ -381,6 +381,38 @@ WT_Result wt_rollback_apply(const wchar_t *id, int assume_yes)
         return sr;
     }
 
+    if (strcmp(type, "power_mode_change") == 0) {
+        char prompt[384];
+        wchar_t wprev[320];
+        wchar_t *parts[2] = {0};
+        int n = 0;
+        wchar_t *ctx = NULL;
+        int on_ac = 1;
+        WT_Result sr;
+
+        StringCchPrintfA(prompt, sizeof(prompt),
+                         "Restore previous power mode (undo: %s)?",
+                         desc[0] ? desc : "power mode change");
+        if (!wt_action_confirm(prompt, assume_yes)) {
+            return WT_ERR_CANCELLED;
+        }
+        MultiByteToWideChar(CP_UTF8, 0, prev, -1, wprev, ARRAYSIZE(wprev));
+        for (wchar_t *tok = wcstok_s(wprev, L"|", &ctx);
+             tok != NULL && n < 2;
+             tok = wcstok_s(NULL, L"|", &ctx)) {
+            parts[n++] = tok;
+        }
+        if (n != 2) {
+            return WT_ERR_INVALID_ARGUMENT;
+        }
+        on_ac = (_wcsicmp(parts[0], L"DC") != 0) ? 1 : 0;
+        sr = wt_power_set_user_mode_guid_string(parts[1], on_ac);
+        if (sr == WT_OK) {
+            wt_log(WT_LOG_INFO, "rollback applied: %ls", id);
+        }
+        return sr;
+    }
+
     if (strcmp(type, "startup_approved") == 0) {
         char prompt[384];
         StringCchPrintfA(prompt, sizeof(prompt),

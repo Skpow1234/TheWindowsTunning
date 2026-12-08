@@ -15,6 +15,8 @@ single source of truth for what `wintune apply` can execute.
 |-------------------|------|-------|
 | `WT-POWER-001` | Switch to High performance | Rollback restores previous GUID |
 | `WT-POWER-002` | Switch to Balanced | Rollback restores previous GUID |
+| `WT-POWER-MODE-001` | Windows 11 slider → Best performance | Current source only; rollback restores prior mode GUID |
+| `WT-POWER-MODE-002` | Windows 11 slider → Balanced | Current source only; rollback restores prior mode GUID |
 | `WT-STARTUP-001` | Disable startup entry (measured impact) | Requires target startup id; same StartupApproved path as disable |
 | `WT-STARTUP-002` | Delay startup entry (high impact) | Requires target startup id; same StartupApproved delay path (default 30 s) |
 | `WT-STARTUP-DISABLE` | Disable startup entry | Requires target startup id |
@@ -121,6 +123,7 @@ Supported rollback types:
 | `action_type` | Undo behavior |
 |---------------|---------------|
 | `power_plan_change` | Restore previous power scheme GUID |
+| `power_mode_change` | Restore previous Windows 11 power-mode slider (`AC\|guid` / `DC\|guid`) |
 | `startup_approved` | Restore previous StartupApproved flag |
 | `startup_delay` | Restore previous delay / enabled state |
 | `task_enabled` | Re-enable or disable task |

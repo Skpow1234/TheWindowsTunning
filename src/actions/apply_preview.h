@@ -31,6 +31,7 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
                                         WT_ApplyPreview *out);
 
 WT_Result wt_apply_preview_power(WT_PowerScheme target, WT_ApplyPreview *out);
+WT_Result wt_apply_preview_power_mode(WT_PowerMode target, WT_ApplyPreview *out);
 WT_Result wt_apply_preview_startup_enabled(const wchar_t *id, int enable,
                                            WT_ApplyPreview *out);
 WT_Result wt_apply_preview_startup_delay(const wchar_t *id,
