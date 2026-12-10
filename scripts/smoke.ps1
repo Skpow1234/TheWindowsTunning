@@ -296,7 +296,12 @@ function Test-JsonArrayItemFields {
         Write-CaseResult $Name "FAIL" "ConvertFrom-Json failed: $($_.Exception.Message)"
         return
     }
-    $arr = $obj.$ArrayKey
+    # Support dotted paths (e.g. guided_plan.steps).
+    $arr = $obj
+    foreach ($part in ($ArrayKey -split '\.')) {
+        if ($null -eq $arr) { break }
+        $arr = $arr.$part
+    }
     if ($null -eq $arr) {
         Write-CaseResult $Name "FAIL" "missing array key '$ArrayKey'"
         return
@@ -414,13 +419,25 @@ Test-ExpectOk "doctor" @("doctor", "--samples", "1", "--interval", "200") `
     -StdoutContains @("WinTune") -TimeoutSec $scanTimeout
 Test-JsonOk "doctor --json" @("doctor", "--json", "--samples", "1", "--interval", "200") `
     -MustContain @("schema_version") -TimeoutSec $scanTimeout
+# Top-level plan keys always; per-step fields (group) only when steps exist.
 Test-JsonOk "doctor --plan --json" @("doctor", "--plan", "--json", "--samples", "1", "--interval", "200") `
-    -MustContain @("guided_plan", "measured_count", "advisory_count", "applyable_count", "group", "next_command") `
+    -MustContain @("guided_plan", "measured_count", "advisory_count", "applyable_count", "next_command") `
+    -TimeoutSec $scanTimeout
+Test-JsonArrayItemFields "doctor --plan --json groups" `
+    @("doctor", "--plan", "--json", "--samples", "1", "--interval", "200") `
+    -ArrayKey "guided_plan.steps" `
+    -ItemFields @("group", "confidence_basis", "applyable") `
     -TimeoutSec $scanTimeout
 
 Test-ExpectOk "recommend" @("recommend", "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout
+# Envelope always; item fields only when this host has findings.
 Test-JsonOk "recommend --json" @("recommend", "--json", "--samples", "1", "--interval", "200") `
-    -MustContain @("recommendations", "confidence_basis", "publisher", "signature") `
+    -MustContain @("recommendations") `
+    -TimeoutSec $scanTimeout
+Test-JsonArrayItemFields "recommend --json fields" `
+    @("recommend", "--json", "--samples", "1", "--interval", "200") `
+    -ArrayKey "recommendations" `
+    -ItemFields @("confidence_basis", "publisher", "signature") `
     -TimeoutSec $scanTimeout
 
 $reportPath = Join-Path $OutDir "report.txt"
