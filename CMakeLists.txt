@@ -293,6 +293,7 @@ wt_add_unit_test(test_json
     src/core/report_model.c
     src/metrics/integrity.c
     src/common/error.c
+    src/common/utf8.c
     src/common/units.c
     src/platform/time.c
     src/platform/console.c
