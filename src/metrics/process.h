@@ -13,7 +13,8 @@ typedef enum WT_ProcessSort {
     WT_PROCESS_SORT_MEMORY = 0,
     WT_PROCESS_SORT_CPU,
     WT_PROCESS_SORT_DISK,
-    WT_PROCESS_SORT_NETWORK
+    WT_PROCESS_SORT_NETWORK,
+    WT_PROCESS_SORT_NAME /* Phase 106 */
 } WT_ProcessSort;
 
 typedef enum WT_IntegrityLevel {
@@ -108,6 +109,7 @@ void wt_sort_processes_by_memory(WT_ProcessInfo *items, size_t count);
 void wt_sort_processes_by_cpu(WT_ProcessInfo *items, size_t count);
 void wt_sort_processes_by_disk(WT_ProcessInfo *items, size_t count);
 void wt_sort_processes_by_network(WT_ProcessInfo *items, size_t count);
+void wt_sort_processes_by_name(WT_ProcessInfo *items, size_t count);
 void wt_sort_processes(WT_ProcessInfo *items, size_t count, WT_ProcessSort sort);
 
 /* Returns the top `limit` processes after a short sample window. When

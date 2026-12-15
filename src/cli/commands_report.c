@@ -3,6 +3,7 @@
 #include "cli/cli_output.h"
 #include "core/scan.h"
 #include "core/recommendations.h"
+#include "core/history.h"
 #include "output/text_report.h"
 #include "output/json.h"
 
@@ -71,6 +72,7 @@ int wt_cmd_report(const WT_CliOptions *opts)
         return 1;
     }
     wt_generate_recommendations(report, recs);
+    (void)wt_history_save_scan(report, recs, 0);
 
     out = wt_cli_output_begin(&sink, opts != NULL ? opts->output_path : NULL);
     if (out == NULL) {

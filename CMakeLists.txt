@@ -102,6 +102,7 @@ add_executable(wintune
     src/core/impact_score.c
     src/core/doctor_plan.c
     src/core/snooze.c
+    src/core/history.c
 
     # fleet (Phase 46)
     src/fleet/fleet_pack.c
@@ -149,6 +150,7 @@ add_executable(wintune
     src/cli/commands_apply.c
     src/cli/commands_rollback.c
     src/cli/commands_snooze.c
+    src/cli/commands_history.c
     src/cli/commands_report.c
     src/cli/commands_boot.c
     src/cli/commands_service.c

@@ -40,6 +40,23 @@ WT_Result wt_paths_rollback_dir(wchar_t *out, size_t count)
     return WT_OK;
 }
 
+WT_Result wt_paths_history_dir(wchar_t *out, size_t count)
+{
+    wchar_t base[MAX_PATH];
+    WT_Result r;
+    if (out == NULL || count == 0) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    r = wt_paths_user_data_dir(base, ARRAYSIZE(base));
+    if (r != WT_OK) {
+        return r;
+    }
+    if (FAILED(StringCchPrintfW(out, count, L"%s\\history", base))) {
+        return WT_ERR_BUFFER_TOO_SMALL;
+    }
+    return WT_OK;
+}
+
 WT_Result wt_paths_ensure_dir(const wchar_t *dir)
 {
     if (dir == NULL || dir[0] == L'\0') {

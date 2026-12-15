@@ -47,11 +47,17 @@ void wt_update_status_init(WT_UpdateStatus *status);
 WT_Result wt_collect_update_status_fast(WT_UpdateStatus *status);
 
 /* Full status including a Windows Update Agent search for pending updates.
- * Can take several seconds; never installs anything. */
+ * Bounded search timeout; never installs anything. */
 WT_Result wt_collect_update_status(WT_UpdateStatus *status);
 
-/* Adds pending update list to an existing fast status (used by recommend). */
+/* Adds pending update list to an existing fast status (used by recommend/doctor).
+ * Uses a short default timeout so doctor/recommend stay CI-friendly. */
 WT_Result wt_search_pending_updates(WT_UpdateStatus *status);
+
+/* Same as wt_search_pending_updates with an explicit timeout (milliseconds).
+ * On timeout, leaves reboot flags intact, sets note, returns WT_ERR_TIMEOUT. */
+WT_Result wt_search_pending_updates_timed(WT_UpdateStatus *status,
+                                          DWORD timeout_ms);
 
 WT_Result wt_format_filetime_iso8601_utc(const FILETIME *ft, char *out, size_t out_cap);
 

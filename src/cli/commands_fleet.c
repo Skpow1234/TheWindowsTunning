@@ -15,9 +15,11 @@ static void wt_fleet_print_usage(void)
     fprintf(stderr,
             "Usage:\n"
             "  wintune fleet pack --input <dir> --output <file.zip>\n"
+            "                     [--include-history]\n"
             "\n"
             "Bundles *.json scan reports from <dir> into a local ZIP with\n"
             "manifest.json and CHECKSUMS.sha256. Never uploads.\n"
+            "--include-history also packs %%LOCALAPPDATA%%\\WinTune\\history.\n"
             "\n"
             "Defaults:\n"
             "  --output fleet-pack.zip\n");
@@ -102,14 +104,16 @@ int wt_cmd_fleet(const WT_CliOptions *opts)
 
     zip_hex[0] = '\0';
     if (wt_cli_is_json_mode(opts)) {
-        r = wt_fleet_pack(input, output, NULL, &report_count, zip_hex);
+        r = wt_fleet_pack_ex(input, output, opts->include_history, NULL,
+                             &report_count, zip_hex);
         if (r != WT_OK) {
             goto fail;
         }
         return wt_fleet_emit_json(opts, input, output, report_count, zip_hex);
     }
 
-    r = wt_fleet_pack(input, output, stdout, &report_count, zip_hex);
+    r = wt_fleet_pack_ex(input, output, opts->include_history, stdout,
+                         &report_count, zip_hex);
     if (r != WT_OK) {
         goto fail;
     }

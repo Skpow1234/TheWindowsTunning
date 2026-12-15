@@ -1,6 +1,7 @@
 #include "cli/commands_scan.h"
 #include "core/scan.h"
 #include "core/recommendations.h"
+#include "core/history.h"
 #include "output/text.h"
 #include "output/json.h"
 #include "platform/service_client.h"
@@ -94,6 +95,9 @@ int wt_cmd_scan(const WT_CliOptions *opts)
         wt_generate_recommendations(report, recs);
     }
     recs_ptr = want_recs ? recs : NULL;
+
+    /* Phase 98: persist scan JSON under %LOCALAPPDATA%\WinTune\history. */
+    (void)wt_history_save_scan(report, recs_ptr, 0);
 
     if (opts != NULL && opts->json) {
         WT_CliOutput sink;

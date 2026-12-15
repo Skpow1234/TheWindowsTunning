@@ -1419,6 +1419,31 @@ void wt_sort_processes_by_network(WT_ProcessInfo *items, size_t count)
     qsort(items, count, sizeof(WT_ProcessInfo), wt_compare_by_network_desc);
 }
 
+static int wt_compare_by_name_asc(const void *a, const void *b)
+{
+    const WT_ProcessInfo *pa = (const WT_ProcessInfo *)a;
+    const WT_ProcessInfo *pb = (const WT_ProcessInfo *)b;
+    int c = _wcsicmp(pa->name, pb->name);
+    if (c != 0) {
+        return c;
+    }
+    if (pa->pid < pb->pid) {
+        return -1;
+    }
+    if (pa->pid > pb->pid) {
+        return 1;
+    }
+    return 0;
+}
+
+void wt_sort_processes_by_name(WT_ProcessInfo *items, size_t count)
+{
+    if (items == NULL || count < 2) {
+        return;
+    }
+    qsort(items, count, sizeof(WT_ProcessInfo), wt_compare_by_name_asc);
+}
+
 void wt_sort_processes(WT_ProcessInfo *items, size_t count, WT_ProcessSort sort)
 {
     switch (sort) {
@@ -1430,6 +1455,9 @@ void wt_sort_processes(WT_ProcessInfo *items, size_t count, WT_ProcessSort sort)
         break;
     case WT_PROCESS_SORT_NETWORK:
         wt_sort_processes_by_network(items, count);
+        break;
+    case WT_PROCESS_SORT_NAME:
+        wt_sort_processes_by_name(items, count);
         break;
     case WT_PROCESS_SORT_MEMORY:
     default:

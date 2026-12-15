@@ -81,6 +81,9 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
                 return WT_EXIT_USAGE;
             }
         }
+        else if (wcscmp(t, L"--include-history") == 0) {
+            opts->include_history = 1;
+        }
         else if (wcscmp(t, L"--measured") == 0)    opts->measured = 1;
         else if (wcscmp(t, L"--via-service") == 0) opts->via_service = 1;
         else if (wcscmp(t, L"--json-errors") == 0) opts->json_errors = 1;

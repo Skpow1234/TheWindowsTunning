@@ -45,7 +45,8 @@ typedef struct WT_CliOptions {
     int include_network;        /* --include-network (per-process TCP and UDP rates) */
     int tasks_logon;            /* --logon (tasks list filter) */
     long delay_seconds;         /* --seconds N (tasks/startup delay) */
-    long days;                  /* --days N (Phase 92 snooze; -1 = default) */
+    long days;                  /* --days N (Phase 92 snooze / 103 retention; -1 = default) */
+    int include_history;        /* --include-history (Phase 105 fleet pack) */
     int measured;               /* --measured (Phase 10 boot correlation) */
     int via_service;            /* --via-service (Phase 11 service IPC) */
     int json_errors;            /* --json-errors (machine-readable failures) */

@@ -5,6 +5,7 @@
 #include "common/zip_store.h"
 #include "output/json.h"
 #include "platform/time.h"
+#include "platform/paths.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -452,9 +453,66 @@ static char *wt_fleet_build_manifest(const WT_FleetFile *files, size_t count,
     return buf;
 }
 
+static WT_Result wt_fleet_append_history(WT_FleetFile **files_io, size_t *count_io)
+{
+    wchar_t hist_dir[MAX_PATH];
+    WT_FleetFile *extra = NULL;
+    size_t extra_n = 0;
+    size_t i;
+    WT_Result r;
+
+    if (files_io == NULL || count_io == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    if (wt_paths_history_dir(hist_dir, ARRAYSIZE(hist_dir)) != WT_OK) {
+        return WT_OK;
+    }
+    if (GetFileAttributesW(hist_dir) == INVALID_FILE_ATTRIBUTES) {
+        return WT_OK;
+    }
+    r = wt_fleet_collect(hist_dir, &extra, &extra_n);
+    if (r == WT_ERR_NOT_FOUND || extra_n == 0) {
+        free(extra);
+        return WT_OK;
+    }
+    if (r != WT_OK) {
+        return r;
+    }
+    for (i = 0; i < extra_n; ++i) {
+        /* Rewrite zip path from reports/ to history/ */
+        char base[260];
+        StringCchCopyA(base, sizeof(base), extra[i].base_utf8);
+        StringCchPrintfA(extra[i].zip_name, sizeof(extra[i].zip_name),
+                         "history/%s", base);
+    }
+    {
+        WT_FleetFile *merged =
+            (WT_FleetFile *)realloc(*files_io,
+                                    (*count_io + extra_n) * sizeof(WT_FleetFile));
+        if (merged == NULL) {
+            free(extra);
+            return WT_ERR_OUT_OF_MEMORY;
+        }
+        memcpy(merged + *count_io, extra, extra_n * sizeof(WT_FleetFile));
+        *files_io = merged;
+        *count_io += extra_n;
+        free(extra);
+    }
+    return WT_OK;
+}
+
 WT_Result wt_fleet_pack(const wchar_t *input_dir, const wchar_t *output_zip,
                         FILE *status_out, size_t *out_report_count,
                         char out_zip_sha256_hex[65])
+{
+    return wt_fleet_pack_ex(input_dir, output_zip, 0, status_out,
+                            out_report_count, out_zip_sha256_hex);
+}
+
+WT_Result wt_fleet_pack_ex(const wchar_t *input_dir, const wchar_t *output_zip,
+                           int include_history, FILE *status_out,
+                           size_t *out_report_count,
+                           char out_zip_sha256_hex[65])
 {
     WT_FleetFile *files = NULL;
     size_t count = 0;
@@ -506,6 +564,13 @@ WT_Result wt_fleet_pack(const wchar_t *input_dir, const wchar_t *output_zip,
     if (count == 0) {
         free(files);
         return WT_ERR_NOT_FOUND;
+    }
+    if (include_history) {
+        r = wt_fleet_append_history(&files, &count);
+        if (r != WT_OK) {
+            free(files);
+            return r;
+        }
     }
 
     if (wt_now_iso8601_utc(created, sizeof(created)) != WT_OK) {

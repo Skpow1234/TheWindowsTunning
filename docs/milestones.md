@@ -1,7 +1,7 @@
 # WinTune milestones 54–157
 
-Phases 0–97 are done. See [`roadmap.md`](roadmap.md). Phases 98–120 and
-123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
+Phases 0–114 are done (except 115). See [`roadmap.md`](roadmap.md).
+Phases 115–120 and 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
 the full list. Seven recommendation ids can be applied, and the rest are
@@ -482,57 +482,62 @@ Startup/task apply kinds require an explicit target id (`WT_ERR_INVALID_ARGUMENT
 
 ### Phase 98 — Scan history
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Store the last N scan reports under `%LOCALAPPDATA%\WinTune\history`.
+`scan` / `doctor` / `report` / `baseline save` write timestamped JSON (keep 30).
 
 ### Phase 99 — Baseline
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune baseline save` and `wintune baseline diff`.
 
 ### Phase 100 — Report diff
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune diff` for two JSON report files.
 
 ### Phase 101 — New findings
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Show which recommendation ids are new since the previous scan.
+`wintune history new`.
 
 ### Phase 102 — Boot duration chart
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Chart boot duration from the cold and warm history already collected.
 
 ### Phase 103 — Retention
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Expire history and rollback files with a documented retention command.
+`wintune retention [--days N]` (defaults 30d history / 90d rollback).
 
 ### Phase 104 — Text trend line
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Put a one-line trend in the text report: CPU, memory, disk versus last scan.
 
 ### Phase 105 — History in a fleet pack
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Let `fleet pack` include the history folder when the user passes a flag.
+`--include-history` packs `history/*.json` into the ZIP.
 
 ### Phase 114 — TUI error log
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Write a local session log when the TUI exits on an error.
+`%LOCALAPPDATA%\WinTune\tui-error-*.log`.
 
 ---
 
@@ -540,49 +545,56 @@ Startup/task apply kinds require an explicit target id (`WT_ERR_INVALID_ARGUMENT
 
 ### Phase 106 — Sort processes
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Sort the process table by CPU, memory, disk, or name.
+`t` cycle includes name; key `5` / `--sort name`.
 
 ### Phase 107 — Filter processes
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Filter the process table by a typed substring.
+`/` then type + Enter (Esc clears).
 
 ### Phase 108 — Pause refresh
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Pause and resume refresh without leaving the dashboard.
+Space (already present; documented in help).
 
 ### Phase 109 — Recommendation panel
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Show the current recommendations in a read-only panel.
+`f` view; CLI apply link only.
 
 ### Phase 110 — Remember theme
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Remember the last theme in a local settings file.
+`settings.json`; `v` cycles and saves.
 
 ### Phase 111 — Low-update mode
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add a low-update mode that refreshes counters less often over SSH.
+`u` toggles ~3s refresh.
 
 ### Phase 112 — Copy a row
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Copy the selected row as plain text.
+`y` copies the scrolled-to process row to the clipboard.
 
 ### Phase 113 — Complete key list
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** List every key in the help overlay, including theme and compare.
 

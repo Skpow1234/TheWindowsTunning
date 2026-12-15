@@ -19,6 +19,7 @@ typedef enum WT_TuiKey {
     WT_TUI_KEY_SORT_MEMORY,
     WT_TUI_KEY_SORT_DISK,
     WT_TUI_KEY_SORT_NETWORK,
+    WT_TUI_KEY_SORT_NAME,       /* Phase 106 */
     WT_TUI_KEY_TOGGLE_NETWORK,
     WT_TUI_KEY_SCROLL_UP,
     WT_TUI_KEY_SCROLL_DOWN,
@@ -27,7 +28,12 @@ typedef enum WT_TuiKey {
     WT_TUI_KEY_EXPORT,
     WT_TUI_KEY_MARK_BEFORE,
     WT_TUI_KEY_MARK_AFTER,
-    WT_TUI_KEY_COMPARE
+    WT_TUI_KEY_COMPARE,
+    WT_TUI_KEY_FILTER,          /* Phase 107: / */
+    WT_TUI_KEY_RECS,            /* Phase 109: recommendations panel */
+    WT_TUI_KEY_LOW_UPDATE,     /* Phase 111 */
+    WT_TUI_KEY_COPY_ROW,        /* Phase 112 */
+    WT_TUI_KEY_THEME_CYCLE      /* Phase 110 */
 } WT_TuiKey;
 
 /* Non-blocking: returns the next mapped key press, or WT_TUI_KEY_NONE if no key

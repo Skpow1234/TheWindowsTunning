@@ -126,8 +126,24 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 95 | Safety regression (Defender/WU/firewall) | Done |
 | 96 | Confirmation record (`confirmed_by`) | Done |
 | 97 | Missing apply target fails (no guessing) | Done |
-| 98–105, 114 | Local history and baselines | Planned |
-| 106–113, 115 | TUI depth, still read-only | Planned |
+| 98 | Scan history under LOCALAPPDATA | Done |
+| 99 | Baseline save/diff | Done |
+| 100 | `diff` two JSON reports | Done |
+| 101 | New findings vs previous scan | Done |
+| 102 | Boot duration chart | Done |
+| 103 | Retention command | Done |
+| 104 | Text trend vs last scan | Done |
+| 105 | Fleet pack `--include-history` | Done |
+| 106 | TUI sort by name | Done |
+| 107 | TUI process filter | Done |
+| 108 | TUI pause refresh | Done |
+| 109 | TUI recommendations panel | Done |
+| 110 | Remember TUI theme | Done |
+| 111 | TUI low-update mode | Done |
+| 112 | TUI copy row | Done |
+| 113 | Complete TUI key list | Done |
+| 114 | TUI error session log | Done |
+| 115 | TUI stays read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |
 | 125–132 | Local service operations | Planned |
 | 133–140 | Boot analysis depth | Planned |

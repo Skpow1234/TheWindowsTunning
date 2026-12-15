@@ -3,6 +3,7 @@
 #include "common/units.h"
 #include "system/power.h"
 #include "system/file_identity.h"
+#include "core/history.h"
 #include "platform/time.h"
 
 #include <stdio.h>
@@ -83,7 +84,7 @@ void wt_print_scan_report_text_to(FILE *out, const WT_ScanReport *report,
     }
 
     fprintf(out, "WinTune System Scan\n\n");
-
+    wt_history_print_trend_line(out, report);
     if (report->os_ok) {
         wchar_t uptime[32];
         wt_format_duration_ms(report->os.uptime_ms, uptime, 32);

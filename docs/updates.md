@@ -22,10 +22,11 @@ wintune updates --json
 | Last install title | Windows Update history (COM) |
 | Pending updates | Windows Update Agent search (COM) |
 
-The full `wintune updates` command runs a WU search (`IsInstalled=0`) and may
-take several seconds. **`scan`** and **`doctor`** use a fast registry-only
-pass; **`recommend`** and **`doctor`** also run the pending-update search so
-`WT-UPDATE-*` recommendations can include mandatory/pending counts.
+The full `wintune updates` command runs a WU search (`IsInstalled=0`) with a
+bounded timeout (about 45s). **`scan`** uses a fast registry-only pass;
+**`recommend`** and **`doctor`** also run the pending-update search (about 12s
+cap) so `WT-UPDATE-*` recommendations can include mandatory/pending counts. If
+the search times out, reboot flags from the fast path are still shown.
 
 ## Example text output
 

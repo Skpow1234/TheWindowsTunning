@@ -258,6 +258,50 @@ static const WT_CliHelpEntry g_help[] = {
         "Local file only (%LOCALAPPDATA%\\\\WinTune\\\\snooze.json)."
     },
     {
+        L"history",
+        "List saved local scan history / new findings",
+        "List scans under %LOCALAPPDATA%\\WinTune\\history, or show new "
+        "recommendation ids since the previous scan.",
+        "no",
+        "wintune history list [--json]\n"
+        "wintune history new [--json]",
+        "  list                Saved scan files\n"
+        "  new                 Recommendation ids new vs previous scan\n"
+        "  --json / --samples / --interval",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
+        L"baseline",
+        "Save or diff against a local baseline scan",
+        "Save a baseline JSON locally, or diff the latest history scan against it.",
+        "no",
+        "wintune baseline save\n"
+        "wintune baseline diff [--json]",
+        "  save                Write baseline.json from a fresh scan\n"
+        "  diff                Compare baseline → latest history\n"
+        "  --json / --samples / --interval",
+        "0 ok; 2 usage; 12 not_found; 20 error"
+    },
+    {
+        L"diff",
+        "Diff two local JSON report files",
+        "Compare metrics and recommendation ids between two JSON reports.",
+        "no",
+        "wintune diff <a.json> <b.json> [--json]",
+        "  --json",
+        "0 ok; 2 usage; 12 not_found; 20 error"
+    },
+    {
+        L"retention",
+        "Expire old history and rollback files",
+        "Delete history/rollback JSON older than N days (local only).",
+        "no",
+        "wintune retention [--days N] [--json]",
+        "  --days N            Age threshold (default: history 30d, rollback 90d)\n"
+        "  --json",
+        "0 ok; 2 usage; 20 error"
+    },
+    {
         L"service",
         "Install/manage the WinTune background agent",
         "Install/manage the local WinTune Windows service.",

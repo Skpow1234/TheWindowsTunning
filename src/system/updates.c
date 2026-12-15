@@ -1,5 +1,7 @@
 #include "system/updates.h"
 
+#include <stdlib.h>
+#include <string.h>
 #include <winsvc.h>
 #include <wuapi.h>
 #include <strsafe.h>
@@ -341,17 +343,43 @@ static void wt_add_pending_update(WT_UpdateStatus *status, IUpdate *update)
     }
 }
 
-WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
+/* Doctor/recommend: keep under smoke -SkipSlow with scan overhead. */
+#define WT_WU_SEARCH_TIMEOUT_MS_DEFAULT 12000u
+/* Dedicated `wintune updates` may wait longer for a full pending list. */
+#define WT_WU_SEARCH_TIMEOUT_MS_FULL 45000u
+
+typedef struct WT_PendingSearchWork {
+    HANDLE done;
+    LONG abandoned;
+    WT_Result result;
+    WT_UpdateStatus pending_only;
+    wchar_t note[256];
+} WT_PendingSearchWork;
+
+/* Blocking WU Search on a dedicated MTA thread so the caller can time out. */
+static WT_Result wt_search_pending_updates_blocking(WT_UpdateStatus *status)
 {
     WT_ComScope com;
-    WT_Result r = wt_com_begin(&com);
+    WT_Result r;
+    IUpdateSession *session = NULL;
+    IUpdateSearcher *searcher = NULL;
+    ISearchResult *result = NULL;
+    IUpdateCollection *updates = NULL;
+    BSTR app_id = NULL;
+    BSTR criteria = NULL;
+    HRESULT hr;
+
+    if (status == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+
+    r = wt_com_begin(&com);
     if (r != WT_OK) {
         return r;
     }
 
-    IUpdateSession *session = NULL;
-    HRESULT hr = CoCreateInstance(&CLSID_UpdateSession, NULL, CLSCTX_INPROC_SERVER,
-                                  &IID_IUpdateSession, (void **)&session);
+    hr = CoCreateInstance(&CLSID_UpdateSession, NULL, CLSCTX_INPROC_SERVER,
+                          &IID_IUpdateSession, (void **)&session);
     if (FAILED(hr) || session == NULL) {
         wt_com_end(&com);
         StringCchCopyW(status->note, ARRAYSIZE(status->note),
@@ -359,7 +387,6 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
         return WT_ERR_WIN32;
     }
 
-    IUpdateSearcher *searcher = NULL;
     hr = session->lpVtbl->CreateUpdateSearcher(session, &searcher);
     if (FAILED(hr) || searcher == NULL) {
         session->lpVtbl->Release(session);
@@ -369,7 +396,7 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
         return WT_ERR_WIN32;
     }
 
-    BSTR app_id = SysAllocString(L"WinTune");
+    app_id = SysAllocString(L"WinTune");
     if (app_id != NULL) {
         (void)searcher->lpVtbl->put_ClientApplicationID(searcher, app_id);
         SysFreeString(app_id);
@@ -377,7 +404,7 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
 
     (void)searcher->lpVtbl->put_Online(searcher, VARIANT_FALSE);
 
-    BSTR criteria = SysAllocString(L"IsInstalled=0 and IsHidden=0");
+    criteria = SysAllocString(L"IsInstalled=0 and IsHidden=0");
     if (criteria == NULL) {
         searcher->lpVtbl->Release(searcher);
         session->lpVtbl->Release(session);
@@ -385,7 +412,6 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
         return WT_ERR_OUT_OF_MEMORY;
     }
 
-    ISearchResult *result = NULL;
     hr = searcher->lpVtbl->Search(searcher, criteria, &result);
     SysFreeString(criteria);
 
@@ -403,19 +429,20 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
         return WT_ERR_WIN32;
     }
 
-    OperationResultCode rc = orcNotStarted;
-    result->lpVtbl->get_ResultCode(result, &rc);
-    if (rc != orcSucceeded && rc != orcSucceededWithErrors) {
-        result->lpVtbl->Release(result);
-        searcher->lpVtbl->Release(searcher);
-        session->lpVtbl->Release(session);
-        wt_com_end(&com);
-        StringCchCopyW(status->note, ARRAYSIZE(status->note),
-                       L"Windows Update search did not succeed.");
-        return WT_ERR_UNKNOWN;
+    {
+        OperationResultCode rc = orcNotStarted;
+        result->lpVtbl->get_ResultCode(result, &rc);
+        if (rc != orcSucceeded && rc != orcSucceededWithErrors) {
+            result->lpVtbl->Release(result);
+            searcher->lpVtbl->Release(searcher);
+            session->lpVtbl->Release(session);
+            wt_com_end(&com);
+            StringCchCopyW(status->note, ARRAYSIZE(status->note),
+                           L"Windows Update search did not succeed.");
+            return WT_ERR_UNKNOWN;
+        }
     }
 
-    IUpdateCollection *updates = NULL;
     hr = result->lpVtbl->get_Updates(result, &updates);
     result->lpVtbl->Release(result);
     if (FAILED(hr) || updates == NULL) {
@@ -425,16 +452,19 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
         return WT_ERR_WIN32;
     }
 
-    LONG count = 0;
-    updates->lpVtbl->get_Count(updates, &count);
-    for (LONG i = 0; i < count && status->pending_count < WT_MAX_PENDING_UPDATES; ++i) {
-        IUpdate *update = NULL;
-        if (FAILED(updates->lpVtbl->get_Item(updates, i, &update)) ||
-            update == NULL) {
-            continue;
+    {
+        LONG count = 0;
+        LONG i;
+        updates->lpVtbl->get_Count(updates, &count);
+        for (i = 0; i < count && status->pending_count < WT_MAX_PENDING_UPDATES; ++i) {
+            IUpdate *update = NULL;
+            if (FAILED(updates->lpVtbl->get_Item(updates, i, &update)) ||
+                update == NULL) {
+                continue;
+            }
+            wt_add_pending_update(status, update);
+            update->lpVtbl->Release(update);
         }
-        wt_add_pending_update(status, update);
-        update->lpVtbl->Release(update);
     }
 
     updates->lpVtbl->Release(updates);
@@ -449,6 +479,117 @@ WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
     return WT_OK;
 }
 
+static DWORD WINAPI wt_pending_search_thread(void *param)
+{
+    WT_PendingSearchWork *work = (WT_PendingSearchWork *)param;
+    HRESULT com_hr;
+    WT_Result r;
+
+    if (work == NULL) {
+        return 1;
+    }
+
+    /* Fresh MTA so Search is not tied to the caller's apartment / msg pump. */
+    com_hr = CoInitializeEx(NULL, COINIT_MULTITHREADED);
+    wt_update_status_init(&work->pending_only);
+    work->note[0] = L'\0';
+    r = wt_search_pending_updates_blocking(&work->pending_only);
+    work->result = r;
+    if (work->pending_only.note[0] != L'\0') {
+        StringCchCopyW(work->note, ARRAYSIZE(work->note), work->pending_only.note);
+    }
+    SetEvent(work->done);
+
+    if (InterlockedCompareExchange(&work->abandoned, 0, 0) != 0) {
+        if (work->done != NULL) {
+            CloseHandle(work->done);
+            work->done = NULL;
+        }
+        free(work);
+    }
+
+    if (com_hr == S_OK) {
+        CoUninitialize();
+    }
+    return 0;
+}
+
+WT_Result wt_search_pending_updates(WT_UpdateStatus *status)
+{
+    return wt_search_pending_updates_timed(status, WT_WU_SEARCH_TIMEOUT_MS_DEFAULT);
+}
+
+WT_Result wt_search_pending_updates_timed(WT_UpdateStatus *status,
+                                          DWORD timeout_ms)
+{
+    WT_PendingSearchWork *work;
+    HANDLE thread;
+    DWORD wr;
+    DWORD tid = 0;
+
+    if (status == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    if (timeout_ms == 0) {
+        timeout_ms = WT_WU_SEARCH_TIMEOUT_MS_DEFAULT;
+    }
+
+    work = (WT_PendingSearchWork *)calloc(1, sizeof(*work));
+    if (work == NULL) {
+        return WT_ERR_OUT_OF_MEMORY;
+    }
+    work->done = CreateEventW(NULL, TRUE, FALSE, NULL);
+    if (work->done == NULL) {
+        free(work);
+        return WT_ERR_WIN32;
+    }
+    work->result = WT_ERR_UNKNOWN;
+
+    thread = CreateThread(NULL, 0, wt_pending_search_thread, work, 0, &tid);
+    if (thread == NULL) {
+        CloseHandle(work->done);
+        free(work);
+        return WT_ERR_WIN32;
+    }
+
+    wr = WaitForSingleObject(work->done, timeout_ms);
+    if (wr != WAIT_OBJECT_0) {
+        /* Leave the worker running; it frees `work` when Search eventually ends. */
+        InterlockedExchange(&work->abandoned, 1);
+        CloseHandle(thread);
+        StringCchCopyW(status->note, ARRAYSIZE(status->note),
+                       L"Pending update search timed out; reboot flags still shown.");
+        return WT_ERR_TIMEOUT;
+    }
+
+    /* Ensure worker finished the abandoned check before we free. */
+    (void)WaitForSingleObject(thread, 10000);
+    CloseHandle(thread);
+
+    /* Worker finished first — merge pending fields into caller's status. */
+    {
+        WT_Result r = work->result;
+        if (r == WT_OK) {
+            status->search_available = work->pending_only.search_available;
+            status->pending_count = work->pending_only.pending_count;
+            status->pending_mandatory_count =
+                work->pending_only.pending_mandatory_count;
+            status->pending_reboot_count = work->pending_only.pending_reboot_count;
+            memcpy(status->pending, work->pending_only.pending,
+                   sizeof(status->pending));
+            if (work->pending_only.pending_reboot_count > 0) {
+                status->reboot_required = 1;
+            }
+        }
+        if (work->note[0] != L'\0') {
+            StringCchCopyW(status->note, ARRAYSIZE(status->note), work->note);
+        }
+        CloseHandle(work->done);
+        free(work);
+        return r;
+    }
+}
+
 WT_Result wt_collect_update_status(WT_UpdateStatus *status)
 {
     WT_Result r = wt_collect_update_status_fast(status);
@@ -456,7 +597,8 @@ WT_Result wt_collect_update_status(WT_UpdateStatus *status)
         return r;
     }
 
-    WT_Result sr = wt_search_pending_updates(status);
+    WT_Result sr =
+        wt_search_pending_updates_timed(status, WT_WU_SEARCH_TIMEOUT_MS_FULL);
     if (sr != WT_OK && status->note[0] == L'\0') {
         StringCchCopyW(status->note, ARRAYSIZE(status->note),
                        L"Pending update search was partial; reboot flags still shown.");

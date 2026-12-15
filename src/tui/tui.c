@@ -1,6 +1,7 @@
 #include "tui/tui.h"
 #include "tui/tui_screen.h"
 #include "tui/tui_theme.h"
+#include "core/history.h"
 #include "tui/tui_widgets.h"
 #include "tui/tui_input.h"
 #include "tui/tui_compare.h"
@@ -21,6 +22,7 @@
 #include <windows.h>
 #include <pdh.h>
 #include <pdhmsg.h>
+#include <conio.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -46,6 +48,7 @@ typedef enum WT_TuiView {
     WT_VIEW_POWER,
     WT_VIEW_SERVICES,
     WT_VIEW_COMPARE,
+    WT_VIEW_RECS, /* Phase 109 */
     WT_VIEW_HELP
 } WT_TuiView;
 
@@ -66,6 +69,9 @@ typedef struct WT_TuiState {
     size_t svc_scroll;
     int paused;
     int include_network; /* opt-in per-process TCP rates */
+    int low_update;      /* Phase 111: slower refresh */
+    int filter_active;
+    wchar_t filter[48];  /* Phase 107 substring filter */
     int last_rows;
     int last_cols;
     char status[160];
@@ -269,8 +275,74 @@ static const char *wt_tui_sort_name(WT_ProcessSort sort)
     case WT_PROCESS_SORT_CPU: return "cpu";
     case WT_PROCESS_SORT_DISK: return "disk";
     case WT_PROCESS_SORT_NETWORK: return "net";
+    case WT_PROCESS_SORT_NAME: return "name";
     default: return "memory";
     }
+}
+
+static void wt_tui_write_error_log(const char *reason)
+{
+    wchar_t dir[MAX_PATH];
+    wchar_t path[MAX_PATH];
+    FILE *f = NULL;
+    SYSTEMTIME ut;
+    if (reason == NULL) {
+        reason = "unknown";
+    }
+    if (wt_paths_user_data_dir(dir, ARRAYSIZE(dir)) != WT_OK) {
+        return;
+    }
+    (void)wt_paths_ensure_dir(dir);
+    GetSystemTime(&ut);
+    if (FAILED(StringCchPrintfW(path, ARRAYSIZE(path),
+                                L"%s\\tui-error-%04u%02u%02u-%02u%02u%02u.log",
+                                dir, ut.wYear, ut.wMonth, ut.wDay, ut.wHour,
+                                ut.wMinute, ut.wSecond))) {
+        return;
+    }
+    if (_wfopen_s(&f, path, L"wb") != 0 || f == NULL) {
+        return;
+    }
+    fprintf(f, "WinTune TUI session error\n");
+    fprintf(f, "utc=%04u-%02u-%02uT%02u:%02u:%02uZ\n", ut.wYear, ut.wMonth,
+            ut.wDay, ut.wHour, ut.wMinute, ut.wSecond);
+    fprintf(f, "reason=%s\n", reason);
+    fclose(f);
+}
+
+static int wt_tui_clipboard_set_text(const wchar_t *text)
+{
+    size_t bytes;
+    HGLOBAL mem;
+    wchar_t *locked;
+    if (text == NULL) {
+        return 0;
+    }
+    bytes = (wcslen(text) + 1) * sizeof(wchar_t);
+    if (!OpenClipboard(NULL)) {
+        return 0;
+    }
+    EmptyClipboard();
+    mem = GlobalAlloc(GMEM_MOVEABLE, bytes);
+    if (mem == NULL) {
+        CloseClipboard();
+        return 0;
+    }
+    locked = (wchar_t *)GlobalLock(mem);
+    if (locked == NULL) {
+        GlobalFree(mem);
+        CloseClipboard();
+        return 0;
+    }
+    memcpy(locked, text, bytes);
+    GlobalUnlock(mem);
+    if (SetClipboardData(CF_UNICODETEXT, mem) == NULL) {
+        GlobalFree(mem);
+        CloseClipboard();
+        return 0;
+    }
+    CloseClipboard();
+    return 1;
 }
 
 static void wt_tui_render_header(WT_TuiScreen *s, const WT_TuiTheme *t, int width,
@@ -899,30 +971,98 @@ static void wt_tui_render_help(WT_TuiScreen *s, const WT_TuiTheme *t)
 {
     wt_tui_screen_line(s, "%sKeyboard%s", wt_tui_bold(t), wt_tui_reset(t));
     wt_tui_screen_line(s, "");
-    wt_tui_screen_line(s, "  o     Overview (CPU/RAM/disk/net + top processes)");
+    wt_tui_screen_line(s, "  o       Overview (CPU/RAM/disk/net + top processes)");
     wt_tui_screen_line(s, "  d/m/n/g Disk / Memory / Network / GPU views");
-    wt_tui_screen_line(s, "  p/s   Power / Services views");
-    wt_tui_screen_line(s, "  t     Cycle process sort (cpu → memory → disk → net)");
-    wt_tui_screen_line(s, "  1/2/3/4  Sort by CPU / Memory / Disk / Network");
-    wt_tui_screen_line(s, "  w     Toggle per-process TCP net columns (extra overhead)");
-    wt_tui_screen_line(s, "  j/k   Scroll process/service list (arrows too)");
-    wt_tui_screen_line(s, "  PgUp/PgDn  Page scroll");
-    wt_tui_screen_line(s, "  Space Pause / resume refresh");
-    wt_tui_screen_line(s, "  e     Export snapshot to Documents\\WinTune\\Reports");
-    wt_tui_screen_line(s, "  b/a   Mark before / after snapshot (for compare)");
-    wt_tui_screen_line(s, "  c     Before/after compare view (measured deltas only)");
-    wt_tui_screen_line(s, "  r     Refresh now");
-    wt_tui_screen_line(s, "  ?/h   Toggle this help");
-    wt_tui_screen_line(s, "  q     Quit (Esc / Ctrl+C also quit)");
+    wt_tui_screen_line(s, "  p/s     Power / Services views");
+    wt_tui_screen_line(s, "  f       Recommendations panel (read-only)");
+    wt_tui_screen_line(s, "  c       Before/after compare view");
+    wt_tui_screen_line(s, "  t       Cycle sort: cpu → mem → disk → net → name");
+    wt_tui_screen_line(s, "  1..5    Sort CPU / Memory / Disk / Network / Name");
+    wt_tui_screen_line(s, "  /       Filter processes by name substring");
+    wt_tui_screen_line(s, "  w       Toggle per-process net columns");
+    wt_tui_screen_line(s, "  u       Low-update mode (slower refresh; SSH-friendly)");
+    wt_tui_screen_line(s, "  v       Cycle theme (saved locally)");
+    wt_tui_screen_line(s, "  y       Copy selected/top process row to clipboard");
+    wt_tui_screen_line(s, "  j/k     Scroll (arrows / PgUp / PgDn)");
+    wt_tui_screen_line(s, "  Space   Pause / resume refresh");
+    wt_tui_screen_line(s, "  e       Export snapshot");
+    wt_tui_screen_line(s, "  b/a     Mark before / after snapshot");
+    wt_tui_screen_line(s, "  r       Refresh now");
+    wt_tui_screen_line(s, "  ?/h     Toggle this help");
+    wt_tui_screen_line(s, "  q       Quit (Esc / Ctrl+C also quit)");
     wt_tui_screen_line(s, "");
     wt_tui_empty_line(s, t,
-                      "Minimum size: 48x14 (36x12 with --safe-terminal).");
-    wt_tui_empty_line(s, t,
-                      "Themes: --theme default|compact|mono|high-contrast|ssh");
-    wt_tui_empty_line(s, t, "SSH: wintune tui --safe-terminal  (or --theme ssh)");
-    wt_tui_empty_line(s, t, "Net column adds TCP and UDP byte rates. Split UDP columns are in top.");
+                      "Themes: default|compact|mono|high-contrast|ssh (v cycles; --theme sets)");
+    wt_tui_empty_line(s, t, "SSH: wintune tui --safe-terminal  (or --theme ssh / u low-update)");
     wt_tui_empty_line(s, t, "Compare deltas are sample differences — not lasting gains.");
     wt_tui_empty_line(s, t, "WinTune never changes the system from the dashboard.");
+    wt_tui_empty_line(s, t, "Apply from CLI: wintune apply <ID>  (TUI stays read-only)");
+}
+
+static void wt_tui_render_recs(WT_TuiScreen *s, const WT_TuiTheme *t)
+{
+    wchar_t latest[MAX_PATH];
+    FILE *f = NULL;
+    char line[512];
+    int shown = 0;
+    wt_tui_screen_line(s, "%sRecommendations%s (read-only)", wt_tui_bold(t),
+                       wt_tui_reset(t));
+    wt_tui_empty_line(s, t, "Apply from CLI only: wintune apply <ID> [--dry-run]");
+    wt_tui_screen_line(s, "");
+    if (wt_history_latest_path(latest, ARRAYSIZE(latest)) != WT_OK ||
+        _wfopen_s(&f, latest, L"rb") != 0 || f == NULL) {
+        wt_tui_empty_line(s, t, "No history yet. Run: wintune scan");
+        wt_tui_empty_line(s, t, "Or: wintune recommend");
+        return;
+    }
+    while (fgets(line, sizeof(line), f) != NULL && shown < 12) {
+        char *id = strstr(line, "\"id\":");
+        char *title = strstr(line, "\"title\":");
+        char idbuf[64];
+        char titlebuf[120];
+        char *p;
+        size_t i;
+        if (id == NULL || title == NULL) {
+            continue;
+        }
+        p = strchr(id, '"');
+        if (p == NULL) {
+            continue;
+        }
+        p = strchr(p + 1, '"');
+        if (p == NULL) {
+            continue;
+        }
+        ++p;
+        i = 0;
+        while (*p && *p != '"' && i + 1 < sizeof(idbuf)) {
+            idbuf[i++] = *p++;
+        }
+        idbuf[i] = '\0';
+        if (strncmp(idbuf, "WT-", 3) != 0) {
+            continue;
+        }
+        p = strchr(title, '"');
+        if (p == NULL) {
+            continue;
+        }
+        p = strchr(p + 1, '"');
+        if (p == NULL) {
+            continue;
+        }
+        ++p;
+        i = 0;
+        while (*p && *p != '"' && i + 1 < sizeof(titlebuf)) {
+            titlebuf[i++] = *p++;
+        }
+        titlebuf[i] = '\0';
+        wt_tui_screen_line(s, "  %-16s %s", idbuf, titlebuf);
+        shown++;
+    }
+    fclose(f);
+    if (shown == 0) {
+        wt_tui_empty_line(s, t, "(no recommendation ids in latest history)");
+    }
 }
 
 static void wt_tui_render_compare(WT_TuiScreen *s, const WT_TuiTheme *t,
@@ -1020,6 +1160,7 @@ static const char *wt_tui_view_title(WT_TuiView view)
     case WT_VIEW_POWER:    return "Power";
     case WT_VIEW_SERVICES: return "Services";
     case WT_VIEW_COMPARE:  return "Before / After";
+    case WT_VIEW_RECS:     return "Recommendations";
     case WT_VIEW_HELP:     return "Help";
     default:
         return "Top Processes";
@@ -1036,6 +1177,7 @@ static const char *wt_tui_view_title_a11y(WT_TuiView view)
     case WT_VIEW_POWER:    return "Power plan view";
     case WT_VIEW_SERVICES: return "Services view";
     case WT_VIEW_COMPARE:  return "Before and after compare";
+    case WT_VIEW_RECS:     return "Recommendations (read-only)";
     case WT_VIEW_HELP:     return "Keyboard help";
     default:               return "Top processes by resource use";
     }
@@ -1248,6 +1390,7 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
                 "For remote one-shot use: wintune scan --json\n"
                 "For a live view over SSH: ssh -t user@host \"wintune tui --safe-terminal\"\n"
                 "For automated smoke: wintune tui --frames 2 --interval 200\n");
+        wt_tui_write_error_log("not_interactive");
         return WT_ERR_NOT_SUPPORTED;
     }
 
@@ -1264,9 +1407,16 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
 
     WT_TuiTheme theme;
     int gauge_width_base;
+    wchar_t saved_theme[64];
     wt_tui_theme_init(&theme, color, unicode);
+    /* Phase 110: remember last theme when --theme not given. */
+    if ((opts == NULL || opts->theme == NULL) &&
+        wt_settings_load_theme(saved_theme, ARRAYSIZE(saved_theme)) == WT_OK) {
+        wt_tui_theme_apply_preset(&theme, saved_theme);
+    }
     if (opts != NULL && opts->theme != NULL) {
         wt_tui_theme_apply_preset(&theme, opts->theme);
+        (void)wt_settings_save_theme(opts->theme);
         /* Explicit high-contrast may keep color even on SSH / safe-terminal. */
         if (theme.preset == WT_TUI_THEME_HIGH_CONTRAST &&
             (opts == NULL || !opts->no_color)) {
@@ -1297,6 +1447,7 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
 
     WT_TuiScreen screen;
     if (wt_tui_screen_init(&screen) != WT_OK) {
+        wt_tui_write_error_log("screen_init_oom");
         return WT_ERR_OUT_OF_MEMORY;
     }
 
@@ -1308,6 +1459,7 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
         free(procs);
         free(svcs);
         wt_tui_screen_free(&screen);
+        wt_tui_write_error_log("process_buffer_oom");
         return WT_ERR_OUT_OF_MEMORY;
     }
     size_t svc_count = 0;
@@ -1340,6 +1492,8 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
         } else if (_wcsicmp(opts->sort, L"network") == 0 ||
                    _wcsicmp(opts->sort, L"net") == 0) {
             state.sort = WT_PROCESS_SORT_NETWORK;
+        } else if (_wcsicmp(opts->sort, L"name") == 0) {
+            state.sort = WT_PROCESS_SORT_NAME;
             state.include_network = 1;
         } else {
             state.sort = WT_PROCESS_SORT_CPU;
@@ -1426,6 +1580,27 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
                                              &proc_count, NULL, NULL, NULL, 0,
                                              NULL) == WT_OK) {
                     procs_ok = 1;
+                    if (state.filter_active && state.filter[0] != L'\0') {
+                        size_t w = 0;
+                        size_t i;
+                        for (i = 0; i < proc_count; ++i) {
+                            wchar_t name_l[WT_PROCESS_NAME_MAX];
+                            wchar_t filt_l[48];
+                            StringCchCopyW(name_l, ARRAYSIZE(name_l),
+                                           procs[i].name);
+                            StringCchCopyW(filt_l, ARRAYSIZE(filt_l),
+                                           state.filter);
+                            CharLowerW(name_l);
+                            CharLowerW(filt_l);
+                            if (wcsstr(name_l, filt_l) != NULL) {
+                                if (w != i) {
+                                    procs[w] = procs[i];
+                                }
+                                w++;
+                            }
+                        }
+                        proc_count = w;
+                    }
                     wt_tui_clamp_scroll(&state.proc_scroll, proc_count, 1);
                 } else {
                     proc_count = 0;
@@ -1541,6 +1716,9 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
             case WT_VIEW_COMPARE:
                 wt_tui_render_compare(&screen, &theme, &state.compare);
                 break;
+            case WT_VIEW_RECS:
+                wt_tui_render_recs(&screen, &theme);
+                break;
             case WT_VIEW_HELP:
                 wt_tui_render_help(&screen, &theme);
                 break;
@@ -1586,8 +1764,9 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
         }
 
         unsigned int waited = 0;
+        unsigned int eff_interval = state.low_update ? 3000u : interval;
         int redraw = resized ? 1 : 0;
-        while (waited < interval && !g_tui_stop && !redraw) {
+        while (waited < eff_interval && !g_tui_stop && !redraw) {
             WT_TuiKey key = wt_tui_poll_key();
             switch (key) {
             case WT_TUI_KEY_QUIT:
@@ -1651,6 +1830,8 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
                 } else if (state.sort == WT_PROCESS_SORT_DISK) {
                     state.sort = WT_PROCESS_SORT_NETWORK;
                     state.include_network = 1;
+                } else if (state.sort == WT_PROCESS_SORT_NETWORK) {
+                    state.sort = WT_PROCESS_SORT_NAME;
                 } else {
                     state.sort = WT_PROCESS_SORT_CPU;
                 }
@@ -1693,6 +1874,118 @@ WT_Result wt_tui_run(const WT_CliOptions *opts)
                 wt_tui_set_status(&state, "sort: net (TCP + UDP byte rates)", 2000);
                 redraw = 1;
                 break;
+            case WT_TUI_KEY_SORT_NAME:
+                state.sort = WT_PROCESS_SORT_NAME;
+                state.proc_scroll = 0;
+                state.paused = 0;
+                wt_tui_set_status(&state, "sort: name", 1500);
+                redraw = 1;
+                break;
+            case WT_TUI_KEY_RECS:
+                state.view = (state.view == WT_VIEW_RECS) ? WT_VIEW_OVERVIEW
+                                                          : WT_VIEW_RECS;
+                redraw = 1;
+                break;
+            case WT_TUI_KEY_LOW_UPDATE:
+                state.low_update = !state.low_update;
+                wt_tui_set_status(&state,
+                                  state.low_update ? "low-update on (3s)"
+                                                   : "low-update off",
+                                  2000);
+                redraw = 1;
+                break;
+            case WT_TUI_KEY_FILTER: {
+                wchar_t buf[48];
+                size_t n = 0;
+                buf[0] = L'\0';
+                wt_tui_set_status(&state, "filter: type + Enter (Esc clears)", 5000);
+                for (;;) {
+                    if (!_kbhit()) {
+                        Sleep(20);
+                        continue;
+                    }
+                    {
+                        int ch = _getch();
+                        if (ch == 27) {
+                            state.filter[0] = L'\0';
+                            state.filter_active = 0;
+                            wt_tui_set_status(&state, "filter cleared", 1500);
+                            break;
+                        }
+                        if (ch == '\r' || ch == '\n') {
+                            buf[n] = L'\0';
+                            StringCchCopyW(state.filter, ARRAYSIZE(state.filter),
+                                           buf);
+                            state.filter_active = (state.filter[0] != L'\0');
+                            wt_tui_set_status(&state,
+                                              state.filter_active
+                                                  ? "filter applied"
+                                                  : "filter cleared",
+                                              1500);
+                            break;
+                        }
+                        if ((ch == 8 || ch == 127) && n > 0) {
+                            buf[--n] = L'\0';
+                            continue;
+                        }
+                        if (ch >= 32 && ch < 127 && n + 1 < ARRAYSIZE(buf)) {
+                            buf[n++] = (wchar_t)ch;
+                            buf[n] = L'\0';
+                        }
+                    }
+                }
+                state.proc_scroll = 0;
+                redraw = 1;
+                break;
+            }
+            case WT_TUI_KEY_COPY_ROW:
+                if (procs_ok && proc_count > 0) {
+                    size_t idx = state.proc_scroll;
+                    wchar_t row[256];
+                    if (idx >= proc_count) {
+                        idx = 0;
+                    }
+                    StringCchPrintfW(row, ARRAYSIZE(row),
+                                     L"%ls pid=%lu cpu=%.1f",
+                                     procs[idx].name, procs[idx].pid,
+                                     procs[idx].cpu_percent);
+                    wt_tui_set_status(&state,
+                                      wt_tui_clipboard_set_text(row)
+                                          ? "copied row to clipboard"
+                                          : "clipboard copy failed",
+                                      1500);
+                }
+                break;
+            case WT_TUI_KEY_THEME_CYCLE: {
+                static const wchar_t *themes[] = {
+                    L"default", L"compact", L"mono", L"high-contrast", L"ssh"};
+                size_t cur = 0;
+                size_t ti;
+                for (ti = 0; ti < ARRAYSIZE(themes); ++ti) {
+                    if ((theme.preset == WT_TUI_THEME_DEFAULT &&
+                         wcscmp(themes[ti], L"default") == 0) ||
+                        (theme.preset == WT_TUI_THEME_COMPACT &&
+                         wcscmp(themes[ti], L"compact") == 0) ||
+                        (theme.preset == WT_TUI_THEME_MONO &&
+                         wcscmp(themes[ti], L"mono") == 0) ||
+                        (theme.preset == WT_TUI_THEME_HIGH_CONTRAST &&
+                         wcscmp(themes[ti], L"high-contrast") == 0) ||
+                        (theme.preset == WT_TUI_THEME_SSH &&
+                         wcscmp(themes[ti], L"ssh") == 0)) {
+                        cur = ti;
+                        break;
+                    }
+                }
+                {
+                    const wchar_t *next =
+                        themes[(cur + 1) % ARRAYSIZE(themes)];
+                    wt_tui_theme_apply_preset(&theme, next);
+                    (void)wt_settings_save_theme(next);
+                    wt_tui_set_status(&state, "theme saved", 1500);
+                }
+                redraw = 1;
+                break;
+            }
             case WT_TUI_KEY_TOGGLE_NETWORK:
                 state.include_network = !state.include_network;
                 if (!state.include_network &&

@@ -8,6 +8,7 @@
 
 WT_Result wt_paths_user_data_dir(wchar_t *out, size_t count);
 WT_Result wt_paths_rollback_dir(wchar_t *out, size_t count);
+WT_Result wt_paths_history_dir(wchar_t *out, size_t count);
 WT_Result wt_paths_ensure_dir(const wchar_t *dir);
 WT_Result wt_paths_program_data_dir(wchar_t *out, size_t count);
 WT_Result wt_paths_last_scan_file(wchar_t *out, size_t count);

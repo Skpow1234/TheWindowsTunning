@@ -5,6 +5,7 @@
 #include "system/boot.h"
 #include "system/privilege.h"
 #include "output/json.h"
+#include "core/history.h"
 #include "common/error.h"
 #include "common/units.h"
 #include "platform/time.h"
@@ -53,6 +54,7 @@ static void wt_print_boot_text(const WT_BootReport *boot)
     }
 
     if (boot->history.count > 0) {
+        wt_boot_history_print_chart(stdout, &boot->history);
         printf("\nBoot history (%zu recent):\n", boot->history.count);
         printf("  Average: %.1f s  |  Slow (>=60s): %u  |  Degraded: %u\n",
                boot->history.avg_duration_ms / 1000.0,

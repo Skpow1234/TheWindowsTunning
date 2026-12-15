@@ -415,30 +415,32 @@ Test-JsonArrayItemFields "top --json provenance" @("top", "--json", "--limit", "
     -ArrayKey "processes" `
     -ItemFields @("publisher", "product_name", "location", "unusual_location", "image_path", "origin", "signature", "parent_pid", "session_id", "integrity", "hung", "wait_cycle")
 
+# doctor/recommend also run a bounded WU pending search (see updates.c).
+$doctorTimeout = if ($SkipSlow) { 45 } else { 120 }
 Test-ExpectOk "doctor" @("doctor", "--samples", "1", "--interval", "200") `
-    -StdoutContains @("WinTune") -TimeoutSec $scanTimeout
+    -StdoutContains @("WinTune") -TimeoutSec $doctorTimeout
 Test-JsonOk "doctor --json" @("doctor", "--json", "--samples", "1", "--interval", "200") `
-    -MustContain @("schema_version") -TimeoutSec $scanTimeout
+    -MustContain @("schema_version") -TimeoutSec $doctorTimeout
 # Top-level plan keys always; per-step fields (group) only when steps exist.
 Test-JsonOk "doctor --plan --json" @("doctor", "--plan", "--json", "--samples", "1", "--interval", "200") `
     -MustContain @("guided_plan", "measured_count", "advisory_count", "applyable_count", "next_command") `
-    -TimeoutSec $scanTimeout
+    -TimeoutSec $doctorTimeout
 Test-JsonArrayItemFields "doctor --plan --json groups" `
     @("doctor", "--plan", "--json", "--samples", "1", "--interval", "200") `
     -ArrayKey "guided_plan.steps" `
     -ItemFields @("group", "confidence_basis", "applyable") `
-    -TimeoutSec $scanTimeout
+    -TimeoutSec $doctorTimeout
 
-Test-ExpectOk "recommend" @("recommend", "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout
+Test-ExpectOk "recommend" @("recommend", "--samples", "1", "--interval", "200") -TimeoutSec $doctorTimeout
 # Envelope always; item fields only when this host has findings.
 Test-JsonOk "recommend --json" @("recommend", "--json", "--samples", "1", "--interval", "200") `
     -MustContain @("recommendations") `
-    -TimeoutSec $scanTimeout
+    -TimeoutSec $doctorTimeout
 Test-JsonArrayItemFields "recommend --json fields" `
     @("recommend", "--json", "--samples", "1", "--interval", "200") `
     -ArrayKey "recommendations" `
     -ItemFields @("confidence_basis", "publisher", "signature") `
-    -TimeoutSec $scanTimeout
+    -TimeoutSec $doctorTimeout
 
 $reportPath = Join-Path $OutDir "report.txt"
 Test-ExpectOk "report --format text" @("report", "--format", "text", "--output", $reportPath, "--samples", "1", "--interval", "200") -TimeoutSec $scanTimeout

@@ -2,6 +2,7 @@
 #include "core/scan.h"
 #include "core/recommendations.h"
 #include "core/doctor_plan.h"
+#include "core/history.h"
 #include "system/updates.h"
 #include "output/text.h"
 #include "output/json.h"
@@ -267,6 +268,7 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
         return 1;
     }
     wt_generate_recommendations(report, recs);
+    (void)wt_history_save_scan(report, recs, 0);
 
     wt_doctor_plan_build(recs, &plan);
 

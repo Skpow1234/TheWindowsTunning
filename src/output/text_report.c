@@ -5,6 +5,7 @@
 #include "platform/time.h"
 #include "system/power.h"
 #include "system/file_identity.h"
+#include "core/history.h"
 #include "tui/tui_compare.h"
 
 #include <stdio.h>
@@ -139,6 +140,8 @@ void wt_print_performance_report_text(FILE *out,
     if (ts[0] != '\0') {
         fprintf(out, "Generated: %s\n", ts);
     }
+    /* Phase 104: CPU/mem/disk vs previous history sample. */
+    wt_history_print_trend_line(out, report);
 
     wt_report_section(out, "System summary");
     if (report->os_ok) {

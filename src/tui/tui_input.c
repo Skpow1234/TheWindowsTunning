@@ -37,6 +37,7 @@ WT_TuiKey wt_tui_poll_key(void)
     case '2':                              return WT_TUI_KEY_SORT_MEMORY;
     case '3':                              return WT_TUI_KEY_SORT_DISK;
     case '4':                              return WT_TUI_KEY_SORT_NETWORK;
+    case '5':                              return WT_TUI_KEY_SORT_NAME;
     case 'w': case 'W':                    return WT_TUI_KEY_TOGGLE_NETWORK;
     case 'j': case 'J':                    return WT_TUI_KEY_SCROLL_DOWN;
     case 'k': case 'K':                    return WT_TUI_KEY_SCROLL_UP;
@@ -44,6 +45,11 @@ WT_TuiKey wt_tui_poll_key(void)
     case 'b': case 'B':                    return WT_TUI_KEY_MARK_BEFORE;
     case 'a': case 'A':                    return WT_TUI_KEY_MARK_AFTER;
     case 'c': case 'C':                    return WT_TUI_KEY_COMPARE;
+    case '/':                              return WT_TUI_KEY_FILTER;
+    case 'f': case 'F':                    return WT_TUI_KEY_RECS;
+    case 'u': case 'U':                    return WT_TUI_KEY_LOW_UPDATE;
+    case 'y': case 'Y':                    return WT_TUI_KEY_COPY_ROW;
+    case 'v': case 'V':                    return WT_TUI_KEY_THEME_CYCLE;
     default:                               return WT_TUI_KEY_NONE;
     }
 }

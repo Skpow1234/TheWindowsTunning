@@ -17,6 +17,7 @@
 #include "cli/commands_apply.h"
 #include "cli/commands_rollback.h"
 #include "cli/commands_snooze.h"
+#include "cli/commands_history.h"
 #include "cli/commands_report.h"
 #include "cli/commands_boot.h"
 #include "cli/commands_service.h"
@@ -284,6 +285,14 @@ int wt_cli_run(int argc, wchar_t **argv)
         rc = wt_cmd_rollback(&opts);
     } else if (wcscmp(command, L"snooze") == 0) {
         rc = wt_cmd_snooze(&opts);
+    } else if (wcscmp(command, L"history") == 0) {
+        rc = wt_cmd_history(&opts);
+    } else if (wcscmp(command, L"baseline") == 0) {
+        rc = wt_cmd_baseline(&opts);
+    } else if (wcscmp(command, L"diff") == 0) {
+        rc = wt_cmd_diff(&opts);
+    } else if (wcscmp(command, L"retention") == 0) {
+        rc = wt_cmd_retention(&opts);
     } else if (wcscmp(command, L"report") == 0) {
         rc = wt_cmd_report(&opts);
     } else if (wcscmp(command, L"boot") == 0) {
