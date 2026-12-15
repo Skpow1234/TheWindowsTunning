@@ -17,7 +17,10 @@ of what WinTune is and is not allowed to do.
 2. **User approval before system changes.** Mutating commands require explicit
    confirmation unless `--yes` is passed.
 3. **Dangerous actions are blocked even with `--yes`.**
-4. **Rollback whenever practical.** Changes write rollback metadata.
+   Regression: `test_safety_regression` (Phase 95) refuses Defender / Windows
+   Update / firewall service restarts even with assume-yes.
+4. **Rollback whenever practical.** Changes write rollback metadata
+   (`confirmed_by` records interactive vs `--yes`, Phase 96).
 5. **Official Windows APIs only.** No undocumented hacks, no UAC bypass.
 6. **Local-first.** No cloud, no telemetry, no background upload.
 

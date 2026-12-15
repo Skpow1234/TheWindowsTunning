@@ -17,6 +17,33 @@
 
 /* ---- confirmation -------------------------------------------------------- */
 
+/* Phase 96: outer --yes vs interactive; batch skips must not overwrite. */
+static const char *g_confirm_source = "interactive";
+static int g_confirm_source_locked = 0;
+
+void wt_action_begin_confirm_source(int assume_yes)
+{
+    if (g_confirm_source_locked) {
+        return;
+    }
+    g_confirm_source = assume_yes ? "--yes" : "interactive";
+}
+
+void wt_action_lock_confirm_source(void)
+{
+    g_confirm_source_locked = 1;
+}
+
+void wt_action_unlock_confirm_source(void)
+{
+    g_confirm_source_locked = 0;
+}
+
+const char *wt_action_confirm_source(void)
+{
+    return g_confirm_source;
+}
+
 int wt_action_confirm(const char *prompt, int assume_yes)
 {
     if (assume_yes) {
@@ -65,6 +92,7 @@ WT_Result wt_action_set_power_plan(WT_PowerScheme target,
     if (target == WT_POWER_UNKNOWN) {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     WT_PowerInfo cur;
     if (wt_collect_power_info(&cur) != WT_OK) {
@@ -158,6 +186,7 @@ WT_Result wt_action_set_power_mode(WT_PowerMode target,
     if (target == WT_POWER_MODE_UNKNOWN) {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
     if (!wt_power_mode_set_available()) {
         StringCchPrintfA(msg, msg_cap,
                          "Power mode changes require Windows 11 "
@@ -336,6 +365,7 @@ WT_Result wt_action_restart_service(const wchar_t *name,
     if (name == NULL || name[0] == L'\0') {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     if (wt_service_is_protected(name)) {
         StringCchPrintfA(msg, msg_cap,
@@ -579,6 +609,7 @@ WT_Result wt_action_set_startup_enabled(const wchar_t *id,
     if (id == NULL || id[0] == L'\0') {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     WT_StartupEntry *entries =
         (WT_StartupEntry *)malloc(sizeof(WT_StartupEntry) * WT_MAX_STARTUP_ENTRIES);
@@ -775,6 +806,7 @@ WT_Result wt_action_set_startup_delay(const wchar_t *id,
     if (id == NULL || id[0] == L'\0' || delay_seconds == 0) {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     WT_StartupEntry *entries =
         (WT_StartupEntry *)malloc(sizeof(WT_StartupEntry) * WT_MAX_STARTUP_ENTRIES);
@@ -882,6 +914,7 @@ WT_Result wt_action_set_task_enabled(const wchar_t *id,
     if (id == NULL || id[0] == L'\0') {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     WT_ScheduledTask task;
     if (!wt_task_find_entry(id, &task)) {
@@ -957,6 +990,7 @@ WT_Result wt_action_set_task_delay(const wchar_t *id,
     if (id == NULL || id[0] == L'\0' || delay_seconds == 0) {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     WT_ScheduledTask task;
     if (!wt_task_find_entry(id, &task)) {

@@ -75,10 +75,31 @@ const WT_ApplySpec *wt_apply_spec_lookup(const wchar_t *rec_id)
     return NULL;
 }
 
+/* Phase 94: these families stay advisory forever — even if someone mistakenly
+ * adds an id to g_apply_specs. Checked by prefix before the explicit list. */
+static int wt_apply_is_locked_advisory_prefix(const wchar_t *rec_id)
+{
+    static const wchar_t *prefixes[] = {
+        L"WT-MEMORY-", L"WT-DISK-", L"WT-CPU-", L"WT-BOOT-",
+        L"WT-UPDATE-", L"WT-UNINSTALL-",
+    };
+    size_t i;
+    for (i = 0; i < ARRAYSIZE(prefixes); ++i) {
+        size_t n = wcslen(prefixes[i]);
+        if (_wcsnicmp(rec_id, prefixes[i], n) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int wt_apply_is_advisory_rec_id(const wchar_t *rec_id)
 {
     if (rec_id == NULL) {
         return 0;
+    }
+    if (wt_apply_is_locked_advisory_prefix(rec_id)) {
+        return 1;
     }
     for (size_t i = 0; i < ARRAYSIZE(g_advisory_ids); ++i) {
         if (_wcsicmp(rec_id, g_advisory_ids[i]) == 0) {
@@ -118,6 +139,15 @@ WT_Result wt_apply_from_request(const WT_ApplyRequest *req)
                          "Usage: wintune apply <id> [target-id]  "
                          "(e.g. WT-POWER-001 or WT-STARTUP-DISABLE <id>)");
         return WT_ERR_INVALID_ARGUMENT;
+    }
+
+    /* Phase 94: advisory (incl. locked prefixes) wins over the apply map. */
+    if (wt_apply_is_advisory_rec_id(req->rec_id)) {
+        StringCchPrintfA(msg, msg_cap,
+                         "'%ls' is advisory: it has no automatic action. "
+                         "Follow the steps shown by 'wintune recommend'.",
+                         req->rec_id);
+        return WT_ERR_NOT_SUPPORTED;
     }
 
     const WT_ApplySpec *spec = wt_apply_spec_lookup(req->rec_id);
@@ -188,14 +218,6 @@ WT_Result wt_apply_from_request(const WT_ApplyRequest *req)
         default:
             break;
         }
-    }
-
-    if (wt_apply_is_advisory_rec_id(req->rec_id)) {
-        StringCchPrintfA(msg, msg_cap,
-                         "'%ls' is advisory: it has no automatic action. "
-                         "Follow the steps shown by 'wintune recommend'.",
-                         req->rec_id);
-        return WT_ERR_NOT_SUPPORTED;
     }
 
     StringCchPrintfA(msg, msg_cap,

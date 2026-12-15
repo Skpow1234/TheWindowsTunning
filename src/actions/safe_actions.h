@@ -14,6 +14,16 @@
  * The prompt text should NOT include the [y/N] suffix; it is added here. */
 int wt_action_confirm(const char *prompt, int assume_yes);
 
+/* Phase 96: set confirmation source for the upcoming mutating action.
+ * Call once at the entry of each public mutating API / batch apply.
+ * Values recorded on rollback: "--yes" or "interactive".
+ * lock/unlock keep a batch interactive confirm from being overwritten when
+ * per-item calls pass assume_yes to skip second prompts. */
+void wt_action_begin_confirm_source(int assume_yes);
+void wt_action_lock_confirm_source(void);
+void wt_action_unlock_confirm_source(void);
+const char *wt_action_confirm_source(void);
+
 /* Switches the active power plan to `target` (an existing standard scheme).
  * Captures the previous scheme and writes a rollback record on success. If the
  * machine is already on `target`, reports that and makes no change.

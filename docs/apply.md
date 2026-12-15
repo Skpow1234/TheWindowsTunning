@@ -117,7 +117,8 @@ wintune rollback last --yes
 ```
 
 Each record includes `action_id` (recommendation or target id), `action_type`,
-`previous_value`, `new_value`, and a suggested `rollback_command`.
+`previous_value`, `new_value`, `confirmed_by` (`interactive` or `--yes`,
+Phase 96), and a suggested `rollback_command`.
 
 Supported rollback types:
 

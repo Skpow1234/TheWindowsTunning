@@ -348,6 +348,10 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
         return WT_OK;
     }
 
+    /* Phase 96: batch --yes stays "--yes"; interactive confirm stays interactive
+     * even when per-item assumes yes to skip second prompts. */
+    wt_action_begin_confirm_source(assume_yes);
+
     /* Phase 86: one batch confirm covers every recommended item. */
     if (!batch_confirmed) {
         char prompt[288];
@@ -362,6 +366,7 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
         }
         batch_confirmed = 1;
     }
+    wt_action_lock_confirm_source();
 
     for (size_t i = 0; i < plan->count; ++i) {
         const WT_DelayPlanItem *it = &plan->items[i];
@@ -398,6 +403,8 @@ WT_Result wt_delay_plan_apply(const WT_DelayPlan *plan,
                     item_msg[0] != '\0' ? item_msg : wt_result_to_string(r));
         }
     }
+
+    wt_action_unlock_confirm_source();
 
     StringCchPrintfA(line, sizeof(line),
                      "Delay plan finished: %zu applied, %zu skipped, %zu failed. "

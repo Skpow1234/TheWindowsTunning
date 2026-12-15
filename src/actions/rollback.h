@@ -24,7 +24,11 @@ typedef struct WT_RollbackRecord {
     wchar_t description[256];       /* human-readable summary for listing */
     wchar_t previous_value[256];    /* value to restore on rollback */
     wchar_t new_value[256];         /* value applied by the action */
+    char    confirmed_by[16];       /* Phase 96: "interactive" or "--yes" */
 } WT_RollbackRecord;
+
+/* Copies wt_action_confirm_source() into rec->confirmed_by. */
+void wt_rollback_set_confirmed_by_current(WT_RollbackRecord *rec);
 
 /* Fills timestamp/id and writes the record as a JSON file under the per-user
  * rollback directory. On success, `rec->id` is set to the generated id.

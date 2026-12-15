@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–93 are done. See [`roadmap.md`](roadmap.md). Phases 94–120 and
+Phases 0–97 are done. See [`roadmap.md`](roadmap.md). Phases 98–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -444,27 +444,37 @@ Blocked or non-rollbackable previews emit `"rollback": null`.
 
 ### Phase 94 — Advisory stay advisory
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Keep memory, disk, CPU, boot, update, and uninstall recommendations advisory.
+Prefix-locked families (`WT-MEMORY-`, `WT-DISK-`, `WT-CPU-`, `WT-BOOT-`,
+`WT-UPDATE-`, `WT-UNINSTALL-`) always refuse apply (even with `--yes`), and win
+over the apply map. Covered by `test_safety_regression`.
 
 ### Phase 95 — Safety regression test
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Test that `--yes` still cannot disable Defender, Windows Update, or the firewall.
+`test_safety_regression` asserts `services restart` refuses `WinDefend`,
+`wuauserv`, `MpsSvc`, `BFE`, and `WdNisSvc` with assume-yes, and that no
+disable-Defender/WU/firewall apply ids exist.
 
 ### Phase 96 — Confirmation record
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Record who confirmed an action: interactive user or `--yes`.
+Rollback JSON includes `confirmed_by` (`interactive` or `--yes`). Batch delay
+plans lock the source so per-item skip-prompts do not rewrite it.
 
 ### Phase 97 — Missing apply target
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Fail `apply` when the target id is missing instead of guessing the first startup entry.
+Startup/task apply kinds require an explicit target id (`WT_ERR_INVALID_ARGUMENT`,
+"no guessing"). Locked by `test_safety_regression`.
 
 ---
 

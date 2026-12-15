@@ -100,10 +100,26 @@ static WT_Result wt_rollback_record_path(const wchar_t *id, wchar_t *out, size_t
     return WT_OK;
 }
 
+void wt_rollback_set_confirmed_by_current(WT_RollbackRecord *rec)
+{
+    const char *src;
+    if (rec == NULL) {
+        return;
+    }
+    src = wt_action_confirm_source();
+    if (src == NULL || src[0] == '\0') {
+        src = "interactive";
+    }
+    StringCchCopyA(rec->confirmed_by, sizeof(rec->confirmed_by), src);
+}
+
 WT_Result wt_rollback_write(WT_RollbackRecord *rec)
 {
     if (rec == NULL) {
         return WT_ERR_INVALID_ARGUMENT;
+    }
+    if (rec->confirmed_by[0] == '\0') {
+        wt_rollback_set_confirmed_by_current(rec);
     }
 
     wchar_t dir[MAX_PATH];
@@ -152,6 +168,8 @@ WT_Result wt_rollback_write(WT_RollbackRecord *rec)
     wt_json_field_w(f, "description", rec->description, 1);
     wt_json_field_w(f, "previous_value", rec->previous_value, 1);
     wt_json_field_w(f, "new_value", rec->new_value, 1);
+    fprintf(f, "  \"confirmed_by\": \"%s\",\n",
+            rec->confirmed_by[0] != '\0' ? rec->confirmed_by : "interactive");
     wt_json_field_w(f, "rollback_command", cmd, 0);
     fputs("}\n", f);
 
@@ -224,6 +242,7 @@ WT_Result wt_rollback_list(FILE *out, int json)
 
             char id[64] = {0}, ts[40] = {0}, type[80] = {0}, desc[256] = {0};
             char action_id[128] = {0}, prev[512] = {0}, new_val[512] = {0};
+            char confirmed_by[16] = {0};
             wt_json_get(buf, "id", id, sizeof(id));
             wt_json_get(buf, "timestamp_utc", ts, sizeof(ts));
             wt_json_get(buf, "action_type", type, sizeof(type));
@@ -231,6 +250,7 @@ WT_Result wt_rollback_list(FILE *out, int json)
             wt_json_get(buf, "description", desc, sizeof(desc));
             wt_json_get(buf, "previous_value", prev, sizeof(prev));
             wt_json_get(buf, "new_value", new_val, sizeof(new_val));
+            wt_json_get(buf, "confirmed_by", confirmed_by, sizeof(confirmed_by));
             free(buf);
 
             any = 1;
@@ -254,14 +274,20 @@ WT_Result wt_rollback_list(FILE *out, int json)
                 fputs("\",\n", out);
                 fprintf(out, "    \"new_value\": \"");
                 wt_json_write_escaped(out, new_val);
-                fputs("\"\n  }", out);
+                fputs("\",\n", out);
+                fprintf(out, "    \"confirmed_by\": \"%s\"\n  }",
+                        confirmed_by[0] != '\0' ? confirmed_by : "unknown");
             } else {
                 if (action_id[0] != '\0') {
-                    fprintf(out, "  %-22s %-20s [%s] %s\n",
+                    fprintf(out, "  %-22s %-20s [%s] %s",
                             id, ts, action_id, desc);
                 } else {
-                    fprintf(out, "  %-22s %-20s %s\n", id, ts, desc);
+                    fprintf(out, "  %-22s %-20s %s", id, ts, desc);
                 }
+                if (confirmed_by[0] != '\0') {
+                    fprintf(out, " (confirmed: %s)", confirmed_by);
+                }
+                fputc('\n', out);
             }
         } while (FindNextFileW(h, &fd));
         FindClose(h);
@@ -347,6 +373,7 @@ WT_Result wt_rollback_apply(const wchar_t *id, int assume_yes)
     if (id == NULL || id[0] == L'\0') {
         return WT_ERR_INVALID_ARGUMENT;
     }
+    wt_action_begin_confirm_source(assume_yes);
 
     wchar_t path[MAX_PATH];
     WT_Result r = wt_rollback_record_path(id, path, ARRAYSIZE(path));

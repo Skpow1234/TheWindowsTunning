@@ -362,6 +362,32 @@ target_link_libraries(test_rollback_last PRIVATE
     wintrust version crypt32 shell32
 )
 
+wt_add_unit_test(test_safety_regression
+    tests/test_safety_regression.c
+    src/actions/action_map.c
+    src/actions/safe_actions.c
+    src/actions/rollback.c
+    src/system/power.c
+    src/system/startup.c
+    src/system/tasks.c
+    src/system/boot.c
+    src/system/boot_etw.c
+    src/system/services.c
+    src/system/file_identity.c
+    src/system/privilege.c
+    src/core/impact_score.c
+    src/common/error.c
+    src/common/log.c
+    src/common/utf8.c
+    src/platform/paths.c
+    src/platform/time.c
+    src/platform/console.c
+)
+target_link_libraries(test_safety_regression PRIVATE
+    powrprof advapi32 wevtapi taskschd ole32 oleaut32 rpcrt4
+    wintrust version crypt32 shell32
+)
+
 wt_add_unit_test(test_delay_plan
     tests/test_delay_plan.c
     src/actions/delay_plan.c
@@ -557,6 +583,7 @@ add_custom_target(wintune_tests_all
         test_startup_confirm
         test_service_dependents
         test_rollback_last
+        test_safety_regression
         test_snooze
         test_impact_score
         test_fleet_pack

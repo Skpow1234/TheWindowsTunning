@@ -557,6 +557,17 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
         return WT_ERR_INVALID_ARGUMENT;
     }
 
+    /* Phase 94: advisory (locked prefixes) wins over the apply map. */
+    if (wt_apply_is_advisory_rec_id(req->rec_id)) {
+        wt_preview_set_rec(out, req->rec_id, req->target_id);
+        out->would_mutate = 0;
+        out->blocked = 1;
+        StringCchPrintfA(out->summary, sizeof(out->summary),
+                         "'%ls' is advisory: it has no automatic action.",
+                         req->rec_id);
+        return WT_ERR_NOT_SUPPORTED;
+    }
+
     const WT_ApplySpec *spec = wt_apply_spec_lookup(req->rec_id);
     if (spec != NULL) {
         switch (spec->kind) {
@@ -624,16 +635,6 @@ WT_Result wt_apply_preview_from_request(const WT_ApplyRequest *req,
         default:
             break;
         }
-    }
-
-    if (wt_apply_is_advisory_rec_id(req->rec_id)) {
-        wt_preview_set_rec(out, req->rec_id, req->target_id);
-        out->would_mutate = 0;
-        out->blocked = 1;
-        StringCchPrintfA(out->summary, sizeof(out->summary),
-                         "'%ls' is advisory: it has no automatic action.",
-                         req->rec_id);
-        return WT_ERR_NOT_SUPPORTED;
     }
 
     StringCchPrintfA(out->summary, sizeof(out->summary),
@@ -786,7 +787,8 @@ void wt_apply_preview_print_json(FILE *out, const WT_ApplyPreview *p)
         fputs("    \"new_value\": \"", out);
         wt_json_escape_w(out, p->new_value);
         fputs("\",\n", out);
-        fputs("    \"rollback_command\": null\n", out);
+        fputs("    \"rollback_command\": null,\n", out);
+        fputs("    \"confirmed_by\": null\n", out);
         fputs("  }\n", out);
     } else {
         fputs("  \"rollback\": null\n", out);
