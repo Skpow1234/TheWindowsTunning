@@ -54,6 +54,14 @@ if ($DryRun) {
     exit 0
 }
 
+$viewer = (& gh api user -q .login 2>$null)
+if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($viewer)) {
+    Write-Error "gh is not authenticated (run: gh auth login)."
+    exit 1
+}
+$viewer = $viewer.Trim()
+$forkRepo = "$viewer/winget-pkgs"
+
 $work = Join-Path $env:TEMP ("wintune-winget-" + [guid]::NewGuid().ToString("n"))
 New-Item -ItemType Directory -Path $work -Force | Out-Null
 try {
@@ -62,9 +70,24 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "gh repo clone failed" }
     Set-Location winget-pkgs
 
+    # Fork may already exist from a prior submission; that is OK.
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    $forkOut = & gh repo fork $WingetPkgs --clone=false --remote=false 2>&1
+    $forkCode = $LASTEXITCODE
+    $ErrorActionPreference = $prevEap
+    $forkText = ($forkOut | ForEach-Object { "$_" }) -join "`n"
+    if ($forkCode -ne 0 -and $forkText -notmatch "(?i)already exists") {
+        throw "gh repo fork failed: $forkText"
+    }
+    if ($forkText -match "(?i)already exists") {
+        Write-Host "Using existing fork $forkRepo"
+    }
+
     $branch = "WinTune.WinTune-$Version"
-    & gh repo fork --remote=true --clone=false 2>$null
     & git checkout -b $branch
+    if ($LASTEXITCODE -ne 0) { throw "git checkout -b failed" }
+
     $dest = Join-Path (Get-Location) $destRel
     New-Item -ItemType Directory -Path $dest -Force | Out-Null
     Copy-Item -Path (Join-Path $src "*.yaml") -Destination $dest -Force
@@ -72,10 +95,18 @@ try {
     & git add -- $destRel
     & git -c user.name="WinTune Release" -c user.email="wintune-release@users.noreply.github.com" `
         commit -m "New version: WinTune.WinTune version $Version"
-    & git push -u origin $branch
-    if ($LASTEXITCODE -ne 0) { throw "git push failed" }
+    if ($LASTEXITCODE -ne 0) { throw "git commit failed" }
 
-    & gh pr create --repo $WingetPkgs `
+    # Push to the user fork (not microsoft/winget-pkgs).
+    $prevEap = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    & git remote remove fork 2>&1 | Out-Null
+    $ErrorActionPreference = $prevEap
+    & git remote add fork "https://github.com/$forkRepo.git"
+    & git push -u fork $branch
+    if ($LASTEXITCODE -ne 0) { throw "git push to $forkRepo failed" }
+
+    & gh pr create --repo $WingetPkgs --head "${viewer}:${branch}" `
         --title "New version: WinTune.WinTune version $Version" `
         --body "Automated submission of WinTune.WinTune $Version from the WinTune release workflow (Phase 155). Hashes filled by update-winget-hashes.ps1."
     if ($LASTEXITCODE -ne 0) { throw "gh pr create failed" }
