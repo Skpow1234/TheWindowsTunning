@@ -330,12 +330,14 @@ Write-Host ""
 # --- Meta ---
 Test-ExpectOk "help" @("help") -StdoutContains @("Commands:", "scan", "doctor", "tray")
 Test-ExpectOk "help scan" @("help", "scan") `
-    -StdoutContains @("Mutates system: no", "Flags:", "Exit codes:", "--samples")
+    -StdoutContains @("Mutates system: no", "Admin required: no", "Flags:", "Exit codes:", "--samples")
 Test-ExpectOk "help apply" @("help", "apply") `
-    -StdoutContains @("Mutates system: yes", "--yes", "cancelled")
+    -StdoutContains @("Mutates system: yes", "Admin required: yes", "--yes", "cancelled")
 Test-ExpectOk "scan --help" @("scan", "--help") `
     -StdoutContains @("Mutates system: no", "wintune scan")
 Test-ExpectExit "help unknown" @("help", "not-a-real-command") -ExitCodes @(2)
+Test-JsonOk "commands --json" @("commands", "--json") `
+    -MustContain @("schema_version", "commands", "mutates", "admin", "scan", "doctor")
 Test-ExpectOk "version" @("version") -StdoutRegex @("WinTune\s+\d+\.\d+\.\d+", "Arch:")
 Test-ExpectOk "--help" @("--help") -StdoutContains @("Usage:")
 Test-ExpectOk "--version" @("--version") -StdoutContains @("WinTune")
@@ -405,6 +407,17 @@ Test-ExpectOk "top --sort network" @("top", "--sort", "network", "--limit", "5")
 Test-JsonOk "top --json --include-network" @("top", "--json", "--include-network", "--limit", "5") `
     -MustContain @("processes", "net_recv_bytes_per_sec", "net_send_bytes_per_sec", "udp_recv_bytes_per_sec", "udp_send_bytes_per_sec") -TimeoutSec 60
 Test-JsonOk "top --json" @("top", "--json", "--limit", "5") -MustContain @("processes", "handle_count", "gdi_count")
+# Phase 118: NDJSON watch (one refresh when non-interactive / short duration).
+$nd = Invoke-Wt -WtArgs @("top", "--watch", "--ndjson", "--limit", "3", "--interval", "200", "--duration", "200") -TimeoutSec 60
+if ($nd.TimedOut) {
+    Write-CaseResult "top --watch --ndjson" "FAIL" "timeout"
+} elseif ($nd.ExitCode -ne 0) {
+    Write-CaseResult "top --watch --ndjson" "FAIL" "exit $($nd.ExitCode)"
+} elseif ($nd.StdOut -notmatch '"processes"') {
+    Write-CaseResult "top --watch --ndjson" "FAIL" "missing processes JSON"
+} else {
+    Write-CaseResult "top --watch --ndjson" "PASS"
+}
 Test-ExpectOk "top --page 1" @("top", "--page", "1", "--page-size", "5") `
     -StdoutRegex @("Processes .*page 1")
 Test-JsonOk "top --json --page 1" @("top", "--json", "--page", "1", "--page-size", "5") `
@@ -419,6 +432,11 @@ Test-JsonArrayItemFields "top --json provenance" @("top", "--json", "--limit", "
 $doctorTimeout = if ($SkipSlow) { 45 } else { 120 }
 Test-ExpectOk "doctor" @("doctor", "--samples", "1", "--interval", "200") `
     -StdoutContains @("WinTune") -TimeoutSec $doctorTimeout
+# Phase 117: --fail-on must accept the flag (0 or 15 depending on host findings).
+Test-ExpectExit "doctor --fail-on high" `
+    @("doctor", "--json", "--fail-on", "high", "--samples", "1", "--interval", "200") `
+    -ExitCodes @(0, 15) -TimeoutSec $doctorTimeout
+Test-ExpectExit "doctor --fail-on bogus" @("doctor", "--fail-on", "bogus") -ExitCodes @(2)
 Test-JsonOk "doctor --json" @("doctor", "--json", "--samples", "1", "--interval", "200") `
     -MustContain @("schema_version") -TimeoutSec $doctorTimeout
 # Top-level plan keys always; per-step fields (group) only when steps exist.

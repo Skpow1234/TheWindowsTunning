@@ -60,6 +60,7 @@ esac
 | 12 | Not found |
 | 13 | Not supported / blocked |
 | 14 | Timeout |
+| 15 | Threshold (`doctor --fail-on`) |
 | 20 | General error |
 | 21 | Not implemented |
 

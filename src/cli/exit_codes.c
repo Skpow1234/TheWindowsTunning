@@ -56,6 +56,7 @@ const char *wt_exit_code_name(int exit_code)
     case WT_EXIT_NOT_FOUND:        return "not_found";
     case WT_EXIT_NOT_SUPPORTED:    return "not_supported";
     case WT_EXIT_TIMEOUT:          return "timeout";
+    case WT_EXIT_THRESHOLD:        return "threshold";
     case WT_EXIT_ERROR:            return "error";
     case WT_EXIT_NOT_IMPLEMENTED:  return "not_implemented";
     default:                       return "error";

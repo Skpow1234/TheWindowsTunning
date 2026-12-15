@@ -14,9 +14,10 @@ source when user processes are quiet, a per-monitor refresh and HDR
 inventory, an exclusive-mode audio latency hint, and the Search indexer
 backlog, Defender real-time protection as a fact, and per-adapter network
 throughput including VPN and virtual switches, short-lived processes
-that exit during the sample, per-collector timing, PDH query reuse across scan samples, a counter catalog, and measured numbers in recommendation reasons (phases 54–74, done). The rest is planned: clearer explanations,
-a few more reversible apply paths, local history, release automation, and
-the doc follow-ups in phases 154–157.
+that exit during the sample, per-collector timing, PDH query reuse across scan samples, a counter catalog, and measured numbers in recommendation reasons (phases 54–74, done). Explain / apply / history / TUI /
+CLI automation through phase 124 are done. The rest is planned: service
+ops, boot depth, fleet packs, release automation, and the doc follow-ups
+in phases 154–157.
 The full list is [`milestones.md`](milestones.md).
 
 Initial version: **0.1.0**. Current release: **0.3.0**.
@@ -143,8 +144,16 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 112 | TUI copy row | Done |
 | 113 | Complete TUI key list | Done |
 | 114 | TUI error session log | Done |
-| 115 | TUI stays read-only | Planned |
-| 116–124 | CLI, help, and JSON automation | Planned |
+| 115 | TUI stays read-only | Done |
+| 116 | JSON coverage note (README) | Done |
+| 117 | Doctor `--fail-on high\|critical` | Done |
+| 118 | `top --watch --ndjson` | Done |
+| 119 | Local defaults (`settings.json`) | Done |
+| 120 | Shell completions (PS + bash) | Done |
+| 121 | Dead command branch removed | Done |
+| 122 | Atomic `--output` | Done |
+| 123 | `--log-file` line format docs | Done |
+| 124 | `wintune commands --json` | Done |
 | 125–132 | Local service operations | Planned |
 | 133–140 | Boot analysis depth | Planned |
 | 141–148 | Fleet packs, still local | Planned |

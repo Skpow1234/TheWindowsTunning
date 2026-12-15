@@ -58,6 +58,21 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
             opts->dry_run = 1;
         else if (wcscmp(t, L"--plan") == 0)         opts->plan = 1;
         else if (wcscmp(t, L"--next") == 0)         opts->next = 1;
+        else if (wcscmp(t, L"--fail-on") == 0) {
+            if (i + 1 < argc) {
+                const wchar_t *v = argv[++i];
+                if (_wcsicmp(v, L"high") != 0 && _wcsicmp(v, L"critical") != 0) {
+                    fprintf(stderr,
+                            "wintune: --fail-on requires high or critical\n");
+                    return WT_EXIT_USAGE;
+                }
+                opts->fail_on = v;
+            } else {
+                fprintf(stderr,
+                        "wintune: --fail-on requires high or critical\n");
+                return WT_EXIT_USAGE;
+            }
+        }
         else if (wcscmp(t, L"--watch") == 0)        opts->watch = 1;
         else if (wcscmp(t, L"--no-recommendations") == 0) opts->no_recommendations = 1;
         else if (wcscmp(t, L"--include-services") == 0) opts->include_services = 1;

@@ -23,6 +23,7 @@ typedef struct WT_CliOptions {
     int dry_run;                /* --dry-run / --preview (Phase 36) */
     int plan;                   /* --plan (Phase 38 doctor guided plan) */
     int next;                   /* --next (Phase 87: apply first reversible plan step) */
+    const wchar_t *fail_on;     /* --fail-on high|critical (Phase 117; NULL = off) */
     const wchar_t *output_path; /* NULL unless --output <path> was given */
     const wchar_t *input_path;  /* NULL unless --input <path> was given */
 

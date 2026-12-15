@@ -14,6 +14,9 @@ int wt_cli_help_print_command(FILE *out, const wchar_t *topic);
 /* Phase 82: print read-only vs mutating command lists for `wintune help`. */
 void wt_cli_help_print_overview(FILE *out);
 
+/* Phase 124: JSON inventory of commands (name, mutates, admin). Returns 0. */
+int wt_cli_help_print_commands_json(FILE *out);
+
 /* 1 when `topic` is a known help topic (implemented command, help, or version). */
 int wt_cli_help_topic_known(const wchar_t *topic);
 

@@ -157,6 +157,7 @@ Stable exit codes map to failure classes for automation:
 | 12 | `not_found` | Missing resource (service, rollback id, …) |
 | 13 | `not_supported` | Blocked or advisory action |
 | 14 | `timeout` | Operation timed out |
+| 15 | `threshold` | `doctor --fail-on` severity matched |
 | 20 | `error` | General failure (Win32, PDH, OOM, …) |
 | 21 | `not_implemented` | Command recognized but not built yet |
 

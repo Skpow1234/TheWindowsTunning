@@ -13,6 +13,7 @@
 #define WT_EXIT_NOT_FOUND       12
 #define WT_EXIT_NOT_SUPPORTED   13
 #define WT_EXIT_TIMEOUT         14
+#define WT_EXIT_THRESHOLD       15 /* Phase 117: --fail-on matched */
 #define WT_EXIT_ERROR           20
 #define WT_EXIT_NOT_IMPLEMENTED 21
 

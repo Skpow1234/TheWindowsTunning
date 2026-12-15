@@ -31,6 +31,7 @@
 #include "tui/tui.h"
 #include "common/error.h"
 #include "common/log.h"
+#include "core/history.h"
 #include "platform/console.h"
 #include "platform/service_client.h"
 #include "output/json.h"
@@ -41,6 +42,8 @@
 #include <string.h>
 #include <wchar.h>
 #include <stdarg.h>
+#include <strsafe.h>
+#include <windows.h>
 
 /* Exit codes: see cli/exit_codes.h (WT_EXIT_*). */
 
@@ -66,10 +69,11 @@ static void wt_print_usage(void)
         "  --dry-run         Preview apply/startup changes without mutating\n"
         "  --plan            Doctor: print sequenced guided plan (optional focus)\n"
         "  --next            Doctor: apply first reversible plan step (with --plan)\n"
+        "  --fail-on high|critical  Doctor: exit 15 when severity threshold matches\n"
         "  --via-service     Use the local WinTune service for privileged work\n"
         "  --json-errors     Emit machine-readable JSON on failure\n"
         "  --compact-json    Minified JSON (no pretty-printing)\n"
-        "  --ndjson          One JSON document per line (e.g. top --watch --json)\n"
+        "  --ndjson          One JSON document per line (implies --json; top --watch)\n"
         "  --log-file <path> Append verbose/debug logs to a file (also stderr)\n"
         "  --theme <name>    TUI theme: default|compact|mono|high-contrast|ssh\n"
         "  --frames <n>      TUI smoke: render n frames then quit (CI-friendly)\n"
@@ -127,8 +131,34 @@ static void wt_apply_log_level(const WT_CliOptions *opts)
 
 void wt_cli_apply_session_defaults(WT_CliOptions *opts)
 {
+    WT_CliDefaults defaults;
+
     if (opts == NULL) {
         return;
+    }
+
+    /* Phase 118: --ndjson implies JSON documents. */
+    if (opts->ndjson) {
+        opts->json = 1;
+    }
+
+    /* Phase 119: fill unset samples/interval/theme from settings.json. */
+    if (wt_settings_load_defaults(&defaults) == WT_OK) {
+        if (opts->samples < 0 && defaults.has_samples) {
+            opts->samples = defaults.samples;
+        }
+        if (opts->interval_ms < 0 && defaults.has_interval_ms) {
+            opts->interval_ms = defaults.interval_ms;
+        }
+        if (opts->theme == NULL && defaults.has_theme) {
+            /* Persist for this process; settings path owns the buffer. */
+            static wchar_t s_theme_default[64];
+            if (SUCCEEDED(StringCchCopyW(s_theme_default,
+                                         ARRAYSIZE(s_theme_default),
+                                         defaults.theme))) {
+                opts->theme = s_theme_default;
+            }
+        }
     }
 
     if (wt_cli_is_json_mode(opts)) {
@@ -303,6 +333,14 @@ int wt_cli_run(int argc, wchar_t **argv)
         rc = wt_cmd_tray(&opts);
     } else if (wcscmp(command, L"fleet") == 0) {
         rc = wt_cmd_fleet(&opts);
+    } else if (wcscmp(command, L"commands") == 0) {
+        /* Phase 124: inventory for scripting (JSON preferred). */
+        if (opts.json || opts.ndjson) {
+            rc = wt_cli_help_print_commands_json(stdout);
+        } else {
+            wt_cli_help_print_overview(stdout);
+            rc = WT_EXIT_OK;
+        }
     } else if (wcscmp(command, L"tui") == 0) {
         WT_Result tr = wt_tui_run(&opts);
         if (tr == WT_OK) {

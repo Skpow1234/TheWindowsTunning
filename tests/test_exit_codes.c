@@ -45,6 +45,8 @@ int main(void)
                "result code name");
     expect_str(wt_exit_code_name(WT_EXIT_CANCELLED), "cancelled",
                "exit code name");
+    expect_str(wt_exit_code_name(WT_EXIT_THRESHOLD), "threshold",
+               "fail-on exit code name");
 
     if (g_failed) {
         fputs("exit_codes tests failed\n", stderr);

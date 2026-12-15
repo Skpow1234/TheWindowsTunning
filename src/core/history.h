@@ -65,7 +65,17 @@ WT_Result wt_retention_run(unsigned history_days, unsigned rollback_days,
 /* Phase 104: one-line CPU/mem/disk trend vs previous history sample. */
 void wt_history_print_trend_line(FILE *out, const WT_ScanReport *report);
 
-/* Phase 110: remember TUI theme name in settings.json. */
+/* Phase 110 / 119: local defaults in %LOCALAPPDATA%\WinTune\settings.json. */
+typedef struct WT_CliDefaults {
+    int has_theme;
+    wchar_t theme[64];
+    int has_samples;
+    long samples;
+    int has_interval_ms;
+    long interval_ms;
+} WT_CliDefaults;
+
+WT_Result wt_settings_load_defaults(WT_CliDefaults *out);
 WT_Result wt_settings_save_theme(const wchar_t *theme_name);
 WT_Result wt_settings_load_theme(wchar_t *out, size_t count);
 

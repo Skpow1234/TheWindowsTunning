@@ -322,7 +322,8 @@ int wt_cmd_top(const WT_CliOptions *opts)
         return WT_EXIT_USAGE;
     }
 
-    if (watch && json && opts != NULL && opts->ndjson) {
+    /* Phase 118: --ndjson alone implies JSON via session defaults. */
+    if (watch && opts != NULL && opts->ndjson) {
         unsigned int interval = WT_TOP_DEFAULT_INTERVAL_MS;
         if (opts->interval_ms > 0) {
             interval = (unsigned int)opts->interval_ms;

@@ -13,6 +13,7 @@
 #include "cli/cli.h"
 #include "cli/cli_exit.h"
 #include "cli/cli_output.h"
+#include "cli/exit_codes.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -49,6 +50,30 @@ static void wt_print_doctor_summary(const WT_RecommendationList *recs)
     } else if (recs->count == 0) {
         printf("Nothing needs attention based on the current samples.\n");
     }
+}
+
+/* Phase 117: optional scripting gate after a successful read-only doctor. */
+static int wt_doctor_fail_on_exit(const WT_CliOptions *opts,
+                                  const WT_RecommendationList *recs)
+{
+    WT_Severity min_sev;
+    size_t i;
+    if (opts == NULL || opts->fail_on == NULL || recs == NULL) {
+        return WT_EXIT_OK;
+    }
+    if (_wcsicmp(opts->fail_on, L"critical") == 0) {
+        min_sev = WT_SEVERITY_CRITICAL;
+    } else if (_wcsicmp(opts->fail_on, L"high") == 0) {
+        min_sev = WT_SEVERITY_HIGH;
+    } else {
+        return WT_EXIT_OK;
+    }
+    for (i = 0; i < recs->count; ++i) {
+        if (recs->items[i].severity >= min_sev) {
+            return WT_EXIT_THRESHOLD;
+        }
+    }
+    return WT_EXIT_OK;
 }
 
 static int wt_utf8_to_wide(const char *utf8, wchar_t *out, size_t out_count)
@@ -284,6 +309,7 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
     if (opts != NULL && opts->json) {
         WT_CliOutput sink;
         FILE *out = wt_cli_output_begin(&sink, opts->output_path);
+        int rc;
         if (out == NULL) {
             free(recs);
             free(report);
@@ -299,9 +325,10 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
             free(report);
             return 1;
         }
+        rc = wt_doctor_fail_on_exit(opts, recs);
         free(recs);
         free(report);
-        return 0;
+        return rc;
     }
 
     if (!plan_only) {
@@ -309,7 +336,10 @@ int wt_cmd_doctor(const WT_CliOptions *opts)
         wt_print_doctor_summary(recs);
     }
     wt_doctor_plan_print_text(stdout, &plan);
-    free(recs);
-    free(report);
-    return 0;
+    {
+        int rc = wt_doctor_fail_on_exit(opts, recs);
+        free(recs);
+        free(report);
+        return rc;
+    }
 }

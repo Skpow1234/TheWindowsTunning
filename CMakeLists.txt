@@ -206,6 +206,12 @@ install(FILES
     DESTINATION .
     OPTIONAL
 )
+install(FILES
+    pack/completions/wintune.ps1
+    pack/completions/wintune.bash
+    DESTINATION completions
+    OPTIONAL
+)
 
 # Windows libraries linked as modules require them:
 #   pdh      -> PDH performance counters (cpu, disk activity)

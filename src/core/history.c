@@ -897,12 +897,60 @@ void wt_history_print_trend_line(FILE *out, const WT_ScanReport *report)
     fputc('\n', out);
 }
 
+WT_Result wt_settings_load_defaults(WT_CliDefaults *out)
+{
+    wchar_t path[MAX_PATH];
+    char *buf;
+    char theme[64];
+    int ok = 0;
+    double samples;
+    double interval;
+    WT_Result r;
+
+    if (out == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    ZeroMemory(out, sizeof(*out));
+    r = wt_paths_settings_file(path, ARRAYSIZE(path));
+    if (r != WT_OK) {
+        return r;
+    }
+    buf = wt_history_read_file(path);
+    if (buf == NULL) {
+        return WT_ERR_NOT_FOUND;
+    }
+
+    if (wt_history_json_get_string(buf, "theme", theme, sizeof(theme)) &&
+        theme[0] != '\0') {
+        if (MultiByteToWideChar(CP_UTF8, 0, theme, -1, out->theme,
+                                (int)ARRAYSIZE(out->theme)) > 0) {
+            out->has_theme = 1;
+        }
+    }
+    samples = wt_history_json_get_double(buf, "samples", &ok);
+    if (ok && samples >= 1.0 && samples <= 1000.0) {
+        out->has_samples = 1;
+        out->samples = (long)samples;
+    }
+    interval = wt_history_json_get_double(buf, "interval_ms", &ok);
+    if (ok && interval >= 50.0 && interval <= 600000.0) {
+        out->has_interval_ms = 1;
+        out->interval_ms = (long)interval;
+    }
+    free(buf);
+    if (!out->has_theme && !out->has_samples && !out->has_interval_ms) {
+        return WT_ERR_NOT_FOUND;
+    }
+    return WT_OK;
+}
+
 WT_Result wt_settings_save_theme(const wchar_t *theme_name)
 {
     wchar_t path[MAX_PATH];
     wchar_t dir[MAX_PATH];
     FILE *f = NULL;
     char utf8[64];
+    WT_CliDefaults cur;
     WT_Result r;
     if (theme_name == NULL || theme_name[0] == L'\0') {
         return WT_ERR_INVALID_ARGUMENT;
@@ -923,40 +971,36 @@ WT_Result wt_settings_save_theme(const wchar_t *theme_name)
                             NULL, NULL) <= 0) {
         return WT_ERR_WIN32;
     }
+    /* Preserve samples/interval_ms when rewriting theme (Phase 119). */
+    (void)wt_settings_load_defaults(&cur);
     if (_wfopen_s(&f, path, L"wb") != 0 || f == NULL) {
         return WT_ERR_WIN32;
     }
-    fprintf(f, "{\n  \"theme\": \"%s\"\n}\n", utf8);
+    fputs("{\n", f);
+    fprintf(f, "  \"theme\": \"%s\"", utf8);
+    if (cur.has_samples) {
+        fprintf(f, ",\n  \"samples\": %ld", cur.samples);
+    }
+    if (cur.has_interval_ms) {
+        fprintf(f, ",\n  \"interval_ms\": %ld", cur.interval_ms);
+    }
+    fputs("\n}\n", f);
     fclose(f);
     return WT_OK;
 }
 
 WT_Result wt_settings_load_theme(wchar_t *out, size_t count)
 {
-    wchar_t path[MAX_PATH];
-    char *buf;
-    char theme[64];
+    WT_CliDefaults d;
     WT_Result r;
     if (out == NULL || count == 0) {
         return WT_ERR_INVALID_ARGUMENT;
     }
     out[0] = L'\0';
-    r = wt_paths_settings_file(path, ARRAYSIZE(path));
-    if (r != WT_OK) {
-        return r;
+    r = wt_settings_load_defaults(&d);
+    if (r != WT_OK || !d.has_theme) {
+        return (r == WT_OK) ? WT_ERR_NOT_FOUND : r;
     }
-    buf = wt_history_read_file(path);
-    if (buf == NULL) {
-        return WT_ERR_NOT_FOUND;
-    }
-    if (!wt_history_json_get_string(buf, "theme", theme, sizeof(theme)) ||
-        theme[0] == '\0') {
-        free(buf);
-        return WT_ERR_NOT_FOUND;
-    }
-    free(buf);
-    if (MultiByteToWideChar(CP_UTF8, 0, theme, -1, out, (int)count) <= 0) {
-        return WT_ERR_WIN32;
-    }
-    return WT_OK;
+    return FAILED(StringCchCopyW(out, count, d.theme)) ? WT_ERR_BUFFER_TOO_SMALL
+                                                       : WT_OK;
 }

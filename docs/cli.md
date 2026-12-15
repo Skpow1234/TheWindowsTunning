@@ -70,10 +70,49 @@ wintune apply --help
 --dry-run          # preview apply/startup/power changes without mutating (--preview alias)
 --plan             # doctor: sequenced guided plan (optional focus mode)
 --next             # doctor: with --plan, apply first reversible step only
+--fail-on high|critical  # doctor: exit 15 when severity threshold matches
 --via-service      # route privileged work through WinTune service
 --log-file <path>  # append verbose/debug logs to a file (also stderr)
 --schema-version 1|2  # JSON schema major pin (default 2; see json-schema.md)
 ```
+
+#### `--log-file` line format (Phase 123)
+
+Stable grammar (UTF-8, one line per event, append mode; also mirrored to stderr):
+
+```text
+[<LEVEL>] <message>
+```
+
+| Token | Values |
+|-------|--------|
+| `LEVEL` | `ERROR`, `WARN`, `INFO`, `DEBUG`, `TRACE` |
+| `message` | Single-line UTF-8 text (no embedded newlines) |
+
+Default level is `WARN`. `--verbose` raises to `INFO`; `--debug` to `DEBUG`.
+There is no timestamp prefix today — keep parsers keyed on `[LEVEL]`.
+
+#### Local defaults (`settings.json`, Phase 119)
+
+Optional keys under `%LOCALAPPDATA%\WinTune\settings.json`:
+
+```json
+{
+  "theme": "compact",
+  "samples": 1,
+  "interval_ms": 200
+}
+```
+
+Applied only when the matching CLI flag is omitted. TUI `v` still saves `theme`
+and preserves the other keys.
+
+#### Shell completions (Phase 120)
+
+Portable package includes:
+
+- `completions/wintune.ps1` — PowerShell `Register-ArgumentCompleter`
+- `completions/wintune.bash` — bash `complete -F`
 
 JSON schema, exit codes, and fleet patterns: [`json-schema.md`](json-schema.md),
 [`fleet.md`](fleet.md).
@@ -177,9 +216,14 @@ wintune top --include-network
 wintune top --limit 20
 wintune top --page 2 --page-size 32
 wintune top --watch
+wintune top --watch --ndjson --duration 2000 --interval 500
 wintune top --interval 1000
 wintune top --json
 ```
+
+`--ndjson` implies `--json`. With `--watch`, each refresh emits one JSON
+document per line (NDJSON). Non-interactive sessions default to a single
+refresh unless `--duration` is set.
 
 Without `--page`, `top` is a top-K snapshot. `--limit` defaults to 12 and is
 capped at 32. `scan` stores at most 32 processes the same way.
@@ -714,6 +758,7 @@ Default doctor output is read-only. Opt into one safe apply with `--plan --next`
 wintune doctor
 wintune doctor --plan
 wintune doctor --plan --json
+wintune doctor --fail-on high
 wintune doctor --plan --next
 wintune doctor --plan --next --dry-run
 wintune doctor --plan --next --yes
@@ -726,11 +771,27 @@ the scan summary. Plan steps are grouped into **measured**, **advisory**, and
 underlying recommendation. The plan ends with a single **Next command** (first
 applyable step, else first review step, else `none`).
 
+`--fail-on high|critical` (Phase 117) still prints the normal doctor output,
+then exits **15** (`threshold`) when any recommendation meets that severity
+floor (`high` includes critical). It does not apply to `--plan --next`.
+
 `--plan --next` (Phase 87) applies **only** that first reversible applyable
 step (must have rollback) through the normal allow-listed apply path — one
 confirmation (or `--yes` / `--dry-run`). There is still no apply-all /
 fix-everything path. If the suggested next command is review-only, `--next`
 refuses and prints the review command instead.
+
+---
+
+## `wintune commands`
+
+```bash
+wintune commands --json
+```
+
+Phase 124 inventory: JSON array of `{ name, mutates, admin }` for every help
+topic (`mutates` / `admin` are `no`, `yes`, or `subcommands`). Without `--json`,
+prints the same overview as `wintune help`.
 
 ---
 

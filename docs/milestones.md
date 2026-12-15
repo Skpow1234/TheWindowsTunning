@@ -600,9 +600,10 @@ Space (already present; documented in help).
 
 ### Phase 115 — TUI stays read-only
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Keep apply out of the TUI. Link to the CLI command instead.
+Recs panel / help: `wintune apply <ID>` only; no TUI apply path.
 
 ---
 
@@ -610,33 +611,37 @@ Space (already present; documented in help).
 
 ### Phase 116 — JSON coverage note
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Correct the README: JSON already exists beyond `scan`, `top`, `doctor`, and `report`.
 
 ### Phase 117 — Fail on severity
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add optional `--fail-on high` so scripts can fail when `doctor` finds high severity.
+Also `--fail-on critical`. Exit code **15** (`threshold`).
 
 ### Phase 118 — Watch as NDJSON
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Stream `top --watch --ndjson` as one JSON document per refresh.
+`--ndjson` implies `--json`.
 
 ### Phase 119 — Local defaults
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Read default samples, interval, and theme from a local config file.
+`%LOCALAPPDATA%\WinTune\settings.json` keys: `theme`, `samples`, `interval_ms`.
 
 ### Phase 120 — Shell completions
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Ship PowerShell and bash completion scripts.
+`pack/completions/wintune.ps1` and `wintune.bash` (installed under `completions/`).
 
 ### Phase 121 — Dead command branch
 
@@ -652,13 +657,14 @@ Space (already present; documented in help).
 
 ### Phase 123 — Log line format
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Document a stable log line format for `--log-file`.
+`[<LEVEL>] <message>` in `docs/cli.md`.
 
 ### Phase 124 — Command inventory
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune commands --json` listing name, mutates, and admin.
 

@@ -322,15 +322,20 @@ Full command reference: [`docs/cli.md`](docs/cli.md).
 
 ### JSON automation
 
-`scan`, `top`, `recommend`, `doctor`, `power`, and `rollback list` support
-`--json`, emitting only JSON on stdout so output can be piped and parsed safely.
-Use `--output <path>` to write to a file instead (UTF-8, no BOM):
+Almost every public command supports `--json` (and often `--output` for an
+atomic UTF-8 write). That includes `scan`, `top`, `doctor`, `recommend`,
+`report`, `startup`, `tasks`, `services`, `power`, `updates`, `blockers`,
+`storage`, `reliability`, `memory`, `maintenance`, `apps`, `boot`,
+`service status`, `rollback list`, `history`, `baseline`, `snooze`,
+`fleet pack`, `apply --dry-run`, and `commands --json`. See
+[`docs/cli.md`](docs/cli.md) for the full matrix.
 
 ```powershell
 wintune scan --json
 wintune scan --json --output report.json
 wintune top  --json --limit 20
 wintune recommend --json
+wintune commands --json
 ```
 
 The scan document has a stable shape:
@@ -472,19 +477,23 @@ end-user release polish.
 | 79 | Publisher and signature on startup/task findings | Done |
 | 80 | Explain low confidence (sample / boot / access) | Done |
 | 81 | Per-command help (flags / exits / mutate) | Done |
-| 82–157 | Next milestones: explain, apply, history, TUI, CLI, service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
+| 82–114 | Explain, apply, history, TUI polish | Done |
+| 115–124 | TUI read-only contract, CLI/JSON automation | Done |
+| 125–157 | Service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
 
 Unknown commands print a clear notice and exit non-zero (usage).
 
 ### Current limitations
 
-- `--json` and atomic `--output` (temp then replace) work across the public CLI,
-  including `scan`, `top`, `recommend`, `doctor`, `startup`, `services`, `boot`,
-  `report`, and `fleet pack`.
+- `--json` and atomic `--output` (temp then replace) work across the public CLI
+  (see JSON automation above). `wintune commands --json` lists name / mutates /
+  admin for scripting.
 - `wintune fleet pack --input <dir>` bundles multi-host JSON reports locally (no upload).
 - `top --watch` is live when stdin and stdout are both interactive; it falls
   back to a single snapshot over piped/one-shot SSH (silent fallback with
-  `--json`).
+  `--json`). `top --watch --ndjson` streams one JSON document per refresh.
+- Local defaults (`samples`, `interval_ms`, `theme`) may be set in
+  `%LOCALAPPDATA%\WinTune\settings.json`.
 - Remote SSH sessions auto-enable conservative rendering (`--safe-terminal`
   semantics) for interactive PTY sessions.
 - `scan` and unpaged `top` keep a top-K cap of 32. `wintune top --page` walks

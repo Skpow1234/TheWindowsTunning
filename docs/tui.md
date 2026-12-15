@@ -127,7 +127,8 @@ The process Net column adds TCP Extended Stats and UDP summary byte rates
 `wintune top --include-network`. The column stays off until `w` or
 `--include-network`. UDP rates need an administrator.
 
-The TUI must **never** apply system changes without confirmation.
+The TUI is **read-only**. It never applies system changes. The recommendations
+panel (`f`) only links to CLI apply (`wintune apply <ID> [--dry-run]`).
 
 ---
 
