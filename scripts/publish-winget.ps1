@@ -71,9 +71,11 @@ try {
     Set-Location winget-pkgs
 
     # Fork may already exist from a prior submission; that is OK.
+    # Do not pass --remote here: newer gh rejects it when <repository> is set.
+    # We add the push remote ourselves below.
     $prevEap = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
-    $forkOut = & gh repo fork $WingetPkgs --clone=false --remote=false 2>&1
+    $forkOut = & gh repo fork $WingetPkgs --clone=false 2>&1
     $forkCode = $LASTEXITCODE
     $ErrorActionPreference = $prevEap
     $forkText = ($forkOut | ForEach-Object { "$_" }) -join "`n"
