@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.6.0.schema.json
 PackageIdentifier: WinTune.WinTune
-PackageVersion: 0.3.0
+PackageVersion: 0.4.0
 PackageLocale: en-US
 Publisher: WinTune
 PublisherUrl: https://github.com/Skpow1234/TheWindowsTunning
@@ -25,6 +25,7 @@ Tags:
   - cli
   - terminal
   - sysadmin
-ReleaseNotesUrl: https://github.com/Skpow1234/TheWindowsTunning/releases/tag/v0.3.0
+ReleaseNotesUrl: https://github.com/Skpow1234/TheWindowsTunning/releases/tag/v0.4.0
 ManifestType: defaultLocale
 ManifestVersion: 1.6.0
+

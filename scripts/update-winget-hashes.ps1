@@ -96,22 +96,40 @@ foreach ($arch in $arches) {
     Write-Host "$arch SHA-256: $($hashes[$arch])"
 }
 
+# Windows PowerShell 5.x "utf8" is UTF-8 *with BOM* and Get-Content defaults to
+# the system ANSI code page — that turns an em dash into "â€"" and prepends BOM.
+$Utf8NoBom = New-Object System.Text.UTF8Encoding $false
+
+function Read-Utf8Text {
+    param([string]$Path)
+    return [System.IO.File]::ReadAllText($Path, $Utf8NoBom)
+}
+
+function Write-Utf8NoBom {
+    param(
+        [string]$Path,
+        [string]$Text
+    )
+    if (-not $Text.EndsWith("`n")) {
+        $Text += "`n"
+    }
+    [System.IO.File]::WriteAllText($Path, $Text, $Utf8NoBom)
+}
+
 function Set-YamlField {
     param(
         [string]$Path,
         [string]$Key,
         [string]$Value
     )
-    $text = Get-Content -LiteralPath $Path -Raw
+    $text = Read-Utf8Text -Path $Path
     $pattern = "(?m)^($Key):\s*.*$"
     if ($text -notmatch $pattern) {
         Write-Error "Field '$Key' not found in $Path"
         exit 1
     }
     $text = [regex]::Replace($text, $pattern, "`$1: $Value")
-    Set-Content -LiteralPath $Path -Value $text -Encoding utf8 -NoNewline
-    # Preserve trailing newline for YAML readability
-    Add-Content -LiteralPath $Path -Value "" -Encoding utf8
+    Write-Utf8NoBom -Path $Path -Text $text
 }
 
 function Set-InstallerSha {
@@ -121,7 +139,10 @@ function Set-InstallerSha {
         [string]$Sha,
         [string]$Url
     )
-    $lines = Get-Content -LiteralPath $Path
+    $lines = (Read-Utf8Text -Path $Path) -split "`r?`n", -1
+    if ($lines.Count -gt 0 -and $lines[-1] -eq "") {
+        $lines = $lines[0..($lines.Count - 2)]
+    }
     $out = New-Object System.Collections.Generic.List[string]
     $inArch = $false
     foreach ($line in $lines) {
@@ -144,8 +165,7 @@ function Set-InstallerSha {
         }
         $out.Add($line) | Out-Null
     }
-    Set-Content -LiteralPath $Path -Value ($out -join "`n") -Encoding utf8
-    Add-Content -LiteralPath $Path -Value "" -Encoding utf8
+    Write-Utf8NoBom -Path $Path -Text ($out -join "`n")
 }
 
 $today = (Get-Date).ToString("yyyy-MM-dd")
@@ -154,6 +174,7 @@ foreach ($yaml in @($InstallerYaml, $VersionYaml, $LocaleYaml)) {
     Set-YamlField -Path $yaml -Key "PackageVersion" -Value $Version
 }
 Set-YamlField -Path $InstallerYaml -Key "ReleaseDate" -Value $today
+Set-YamlField -Path $LocaleYaml -Key "ReleaseNotesUrl" -Value "https://github.com/$GitHubOwnerRepo/releases/tag/v$Version"
 
 foreach ($arch in $hashes.Keys) {
     Set-InstallerSha -Path $InstallerYaml -Arch $arch -Sha $hashes[$arch] -Url $urls[$arch]
