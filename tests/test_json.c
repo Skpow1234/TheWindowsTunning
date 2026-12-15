@@ -121,12 +121,13 @@ int main(void)
     expect_contains(buf, "\"arr\":[1,2]", "array");
     free((void *)buf);
 
+    /* Phase 156: requesting major 1 still emits schema 2. */
     if (run_emit(1, &buf) != 0) {
         return 1;
     }
-    expect_contains(buf, "\"schema_version\":\"1.0.0\"", "schema v1 pin");
-    expect_not_contains(buf, "schema_compat_min", "no compat on v1");
-    expect_not_contains(buf, "\"document\"", "no document on v1");
+    expect_contains(buf, "\"schema_version\":\"2.0.0\"", "schema 1 pin retired");
+    expect_contains(buf, "\"schema_compat_min\":\"1.0.0\"", "compat still present");
+    expect_contains(buf, "\"document\":\"scan\"", "document still present");
     free((void *)buf);
 
     if (strcmp(wt_integrity_level_name(WT_INTEGRITY_MEDIUM), "medium") != 0 ||

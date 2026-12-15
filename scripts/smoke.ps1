@@ -586,6 +586,14 @@ $badSide = Join-Path $OutDir "checksum-bad.sha256"
 Set-Content -LiteralPath $badSide -Value ("0" * 64 + "  checksum-sample.zip") -Encoding utf8
 Test-ExpectExit "checksum mismatch" @("checksum", $ckZip, "--sidecar", $badSide) -ExitCodes @(20)
 
+# Phase 156: schema 1 pin removed
+Test-ExpectExit "schema-version 1 retired" @("scan", "--json", "--schema-version", "1") `
+    -ExitCodes @(2) -StdoutOrErrRegex "removed|schema 2|Phase 156"
+
+# Phase 157: opt-in update check (network; soft if offline)
+Test-ExpectExit "check-update" @("check-update") -ExitCodes @(0, 12, 20) `
+    -StdoutOrErrRegex "update check|Latest|Local|opt-in|network|GitHub|Could not"
+
 # --- Dry-run JSON includes nested rollback body (Phase 93) ---
 Test-JsonOk "apply --dry-run --json" @("apply", "WT-POWER-001", "--dry-run", "--json") `
     -MustContain @("dry_run", "rollback", "action_type", "previous_value", "new_value")

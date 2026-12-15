@@ -26,7 +26,7 @@ static const WT_CliHelpEntry g_help[] = {
         "  --no-recommendations          Omit recommendation section\n"
         "  --json / --compact-json / --output PATH\n"
         "  --via-service                 Route through local WinTune service\n"
-        "  --schema-version 1|2",
+        "  --schema-version 2",
         "0 ok; 2 usage; 11 access_denied (rare); 20 error"
     },
     {
@@ -380,6 +380,16 @@ static const WT_CliHelpEntry g_help[] = {
         "  FILE.zip            Downloaded archive\n"
         "  --sidecar PATH      Optional sidecar (default FILE.zip.sha256)",
         "0 match; 12 missing; 20 mismatch"
+    },
+    {
+        L"check-update",
+        "Opt-in check for a newer GitHub release",
+        "Queries GitHub releases/latest only. Off unless invoked; sends no machine data. Never used by scan/doctor/service.",
+        "no",
+        "no",
+        "wintune check-update [--json]",
+        "  (no flags required; network only when you run this command)",
+        "0 ok; 12 not_found; 20 network/error"
     },
     {
         L"commands",

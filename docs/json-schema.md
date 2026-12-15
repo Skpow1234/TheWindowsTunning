@@ -23,22 +23,11 @@ When `schema_version` changes, see [`json-changelog.md`](json-changelog.md).
 
 ### Pinning schema 1 (deprecation window)
 
-Scripts that match **exactly** `"schema_version":"1.0.0"` can pin during the
-deprecation window:
+Schema **1** pin removed (Phase 156). Accepted values: `2`, `2.0`, `2.0.0`
+(default **2**). Passing `--schema-version 1` is a usage error.
 
-```bash
-wintune scan --json --schema-version 1
-```
-
-Accepted values: `1`, `1.0`, `1.0.0`, `2`, `2.0`, `2.0.0` (default **2**).
-
-With `--schema-version 1`, WinTune emits `schema_version` as `1.0.0` and
-**omits** `schema_compat_min` and `document`. All other payload keys are
-unchanged (additive fields from later phases may still appear).
-
-**Plan:** remove the schema-1 pin after the next major tool release that
-needs a true breaking rename. Prefer checking the **major** component
-(`schema_version` starting with `1.` or `2.`) instead of an exact string.
+Prefer checking the **major** component (`schema_version` starting with `2.`)
+instead of an exact string.
 
 ## Common envelope (schema 2)
 
@@ -130,7 +119,7 @@ UDP summary events.
 | `--compact-json` | Minified JSON (no indentation) |
 | `--ndjson` | One complete JSON document per line (implies compact) |
 | `--json-errors` | Emit error JSON on failure |
-| `--schema-version 1\|2` | Pin envelope major (default 2) |
+| `--schema-version 2` | Envelope major (2 only; schema 1 removed) |
 
 Example compact scan:
 
@@ -171,9 +160,8 @@ must always be parseable JSON.
   possible.
 - **Major** bumps (x.0.0): breaking key renames or type changes — documented in
   the changelog with migration notes. Schema **2.0.0** is a **documentation /
-  envelope** major: payload keys from 1.0 remain; new envelope keys are
-  additive and gated behind the default major (or omitted with
-  `--schema-version 1`).
+  envelope** major: payload keys from 1.0 remain; envelope keys
+  (`schema_compat_min`, `document`) are always present.
 
 WinTune does not upload JSON anywhere by default. Reports stay local unless you
 explicitly copy them.
@@ -183,8 +171,7 @@ explicitly copy them.
 1. Prefer `schema_version` **major** checks over exact equality.
 2. Ignore unknown keys (forward compatible).
 3. Treat missing optional sections as unavailable (same as `"available": false`).
-4. Use `--schema-version 1` only while migrating exact-match parsers. Phase
-   156 removes that pin.
+4. Do not pass `--schema-version 1` (removed in Phase 156).
 5. Fleet pack ZIP `manifest.json` uses its **own** pack `schema_version`
    (`1.0`) — independent of the CLI JSON API schema. See [`fleet.md`](fleet.md).
 

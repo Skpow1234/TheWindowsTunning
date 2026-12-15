@@ -57,21 +57,28 @@ Without secrets, packaging stays unsigned and verify soft-passes
 (`-AllowUnsigned`). With secrets present (or `WINTUNE_SIGN_ENABLED=true` plus
 PFX), the binary is signed before ZIP and verify must succeed.
 
-### Azure Trusted Signing / OIDC
+### Azure Trusted Signing / OIDC (Phase 154)
 
-Preferred for production, and tracked as Phase 154. Use Azure Trusted Signing
-with OIDC federation instead of a long-lived PFX in GitHub secrets. Until
-that phase lands, releases keep the optional PFX path above. Typical pattern:
+Preferred for production. `sign.ps1 -SignIfConfigured` uses Trusted Signing
+when configured, otherwise falls back to the PFX path. `signtool verify /pa`
+remains the release gate.
 
 1. Register an Azure Trusted Signing account and certificate profile.
-2. Federate the GitHub repo via Azure AD app + OIDC.
-3. Add a Release job step that invokes the Trusted Signing action / `Invoke-TrustedSigning`
-   on the staged `wintune.exe` **before** ZIP (or replace the PFX path in
-   `sign.ps1` with your org’s wrapper).
-4. Keep `signtool verify /pa` (or `sign.ps1 -RequireSigned`) as the release gate.
+2. Federate the GitHub repo via Entra app + OIDC (no long-lived client secret
+   required for the preferred path).
+3. Set repository **variables** (tenant-specific names stay out of the YAML):
 
-Exact Azure action versions and secret names vary by tenant; document them in
-your private ops runbook. Do not put client secrets in the public repo.
+| Name | Purpose |
+| ---- | ------- |
+| `WINTUNE_TRUSTED_SIGNING` | `true` to enable |
+| `WINTUNE_TS_ENDPOINT` | Regional endpoint (e.g. `https://eus.codesigning.azure.net`) |
+| `WINTUNE_TS_ACCOUNT` | Trusted Signing account name |
+| `WINTUNE_TS_PROFILE` | Certificate profile name |
+
+4. Set repository **secrets** for OIDC login: `AZURE_CLIENT_ID`,
+   `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID`.
+5. Release `package-x64` runs `azure/login` then `package.ps1 -SignIfConfigured`
+   (signs **before** ZIP). Keep PFX secrets as an optional fallback.
 
 ## CI dry-run
 

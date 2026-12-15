@@ -9,9 +9,9 @@ Schema major bump for fleet/automation clarity after Phases 18–46.
 - Default `schema_version` is now **`2.0.0`**.
 - `schema_compat_min`: `"1.0.0"` — core 1.0 keys remain readable.
 - `document`: discriminator (`scan`, `processes`, `recommendations`, …).
-- CLI **`--schema-version 1|2`** pin (deprecation window for exact `1.0.0`
-  matchers). With `1`, envelope omits `schema_compat_min` / `document` and
-  reports `schema_version` as `1.0.0`.
+- CLI **`--schema-version 2`** (schema **1 pin removed** in Phase 156).
+  Envelope always includes `schema_compat_min` / `document` with
+  `schema_version` **`2.0.0`**.
 
 **Documented as stable (additive since 1.0.0; already emitted)**
 
@@ -40,14 +40,20 @@ Schema major bump for fleet/automation clarity after Phases 18–46.
 # Default (schema 2)
 wintune scan --json
 
-# Temporary pin while updating exact-match parsers
-wintune scan --json --schema-version 1
+# Schema 2 only (default)
+wintune scan --json
 ```
 
-- Branch on major: accept `1.x` and `2.x` if you only use 1.0 core fields.
-- Do **not** require exact `"1.0.0"` going forward. Phase 156 removes the
-  `--schema-version 1` pin once this deprecation window closes.
+- Branch on major: require `2.x` for new envelope fields.
+- `--schema-version 1` was removed in Phase 156.
 - Ignore unknown keys.
+
+### Phase 156 — 2026-12-15
+
+**Removed**
+
+- `--schema-version 1` / `1.0` / `1.0.0` pin (usage error if passed).
+- Legacy emit path that omitted `schema_compat_min` / `document`.
 
 ---
 

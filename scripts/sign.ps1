@@ -1,7 +1,7 @@
-# Authenticode sign and/or verify WinTune binaries (Phase 52).
+# Authenticode sign and/or verify WinTune binaries (Phases 52 / 154).
 #
 # Never commits certificates. Signing runs only when credentials are present
-# (or -Sign is forced with an explicit PFX path).
+# (Trusted Signing OIDC env, or -Sign with an explicit PFX path).
 #
 # Usage:
 #   .\scripts\sign.ps1 -Path .\dist\...\wintune.exe -Verify -AllowUnsigned
@@ -9,9 +9,14 @@
 #   .\scripts\sign.ps1 -Path .\wintune.exe -Sign -PfxPath cert.pfx
 #
 # Env (optional, for CI):
-#   WINTUNE_SIGN_PFX_BASE64  — base64-encoded .pfx
+#   WINTUNE_TRUSTED_SIGNING  — "true" to prefer Azure Trusted Signing (OIDC)
+#   WINTUNE_TS_ENDPOINT      — regional codesigning endpoint (repo var)
+#   WINTUNE_TS_ACCOUNT       — Trusted Signing account name (repo var)
+#   WINTUNE_TS_PROFILE       — certificate profile name (repo var)
+#   WINTUNE_TS_DLIB          — optional path to Azure.CodeSigning.Dlib.dll
+#   WINTUNE_SIGN_PFX_BASE64  — base64-encoded .pfx (fallback)
 #   WINTUNE_SIGN_PASSWORD    — PFX password
-#   WINTUNE_SIGN_TIMESTAMP   — timestamp URL (default DigiCert)
+#   WINTUNE_SIGN_TIMESTAMP   — timestamp URL (default DigiCert / ACS)
 #   WINTUNE_SIGN_ENABLED     — "true" to require SignIfConfigured to sign
 
 param(
@@ -86,6 +91,91 @@ if ([string]::IsNullOrWhiteSpace($TimestampUrl)) {
     }
 }
 
+function Test-TrustedSigningConfigured {
+    $on = ($env:WINTUNE_TRUSTED_SIGNING -eq "true" -or
+           $env:WINTUNE_TRUSTED_SIGNING -eq "1")
+    if (-not $on) { return $false }
+    return (-not [string]::IsNullOrWhiteSpace($env:WINTUNE_TS_ENDPOINT) -and
+            -not [string]::IsNullOrWhiteSpace($env:WINTUNE_TS_ACCOUNT) -and
+            -not [string]::IsNullOrWhiteSpace($env:WINTUNE_TS_PROFILE))
+}
+
+function Get-TrustedSigningDlib {
+    if (-not [string]::IsNullOrWhiteSpace($env:WINTUNE_TS_DLIB) -and
+        (Test-Path -LiteralPath $env:WINTUNE_TS_DLIB)) {
+        return (Resolve-Path -LiteralPath $env:WINTUNE_TS_DLIB).Path
+    }
+    $roots = @(
+        "${env:ProgramFiles(x86)}\Windows Kits\10\bin",
+        "$env:USERPROFILE\.nuget\packages\microsoft.trusted.signing.client",
+        "$env:ProgramFiles\Microsoft Trusted Signing Client"
+    )
+    foreach ($root in $roots) {
+        if (-not (Test-Path -LiteralPath $root)) { continue }
+        $hit = Get-ChildItem -LiteralPath $root -Filter "Azure.CodeSigning.Dlib.dll" -Recurse `
+            -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $hit) { return $hit.FullName }
+    }
+    # Best-effort NuGet restore into TEMP (no secrets; public package).
+    $pkgDir = Join-Path $env:TEMP "wintune-ts-client"
+    $nupkg = Join-Path $pkgDir "Microsoft.Trusted.Signing.Client.nupkg"
+    New-Item -ItemType Directory -Path $pkgDir -Force | Out-Null
+    $url = "https://api.nuget.org/v3-flatcontainer/microsoft.trusted.signing.client/1.0.60/microsoft.trusted.signing.client.1.0.60.nupkg"
+    try {
+        Invoke-WebRequest -Uri $url -OutFile $nupkg -UseBasicParsing
+        Expand-Archive -LiteralPath $nupkg -DestinationPath $pkgDir -Force -ErrorAction SilentlyContinue
+        # nupkg is zip; Expand-Archive works after rename on some hosts
+        if (-not (Test-Path -LiteralPath (Join-Path $pkgDir "bin"))) {
+            Copy-Item $nupkg ($nupkg + ".zip") -Force
+            Expand-Archive -LiteralPath ($nupkg + ".zip") -DestinationPath $pkgDir -Force
+        }
+        $hit = Get-ChildItem -LiteralPath $pkgDir -Filter "Azure.CodeSigning.Dlib.dll" -Recurse `
+            -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($null -ne $hit) { return $hit.FullName }
+    } catch {
+        Write-Host "Trusted Signing dlib download failed: $($_.Exception.Message)"
+    }
+    return $null
+}
+
+function Invoke-TrustedSigning {
+    param([string]$FilePath, [string]$SignToolPath)
+
+    $dlib = Get-TrustedSigningDlib
+    if ($null -eq $dlib) {
+        throw "Azure.CodeSigning.Dlib.dll not found. Set WINTUNE_TS_DLIB or install Microsoft.Trusted.Signing.Client."
+    }
+    $meta = Join-Path $env:TEMP ("wintune-ts-" + [guid]::NewGuid().ToString("n") + ".json")
+    $payload = @{
+        Endpoint               = $env:WINTUNE_TS_ENDPOINT.TrimEnd("/")
+        CodeSigningAccountName = $env:WINTUNE_TS_ACCOUNT
+        CertificateProfileName = $env:WINTUNE_TS_PROFILE
+    } | ConvertTo-Json -Compress
+    Set-Content -LiteralPath $meta -Value $payload -Encoding utf8
+    $tsUrl = $TimestampUrl
+    if ($tsUrl -eq "http://timestamp.digicert.com") {
+        $tsUrl = "http://timestamp.acs.microsoft.com"
+    }
+    Write-Host "Trusted Signing $FilePath (account from env; tenant names not hardcoded) ..."
+    $signArgs = @(
+        "sign", "/v", "/fd", "SHA256", "/td", "SHA256",
+        "/tr", $tsUrl,
+        "/dlib", $dlib,
+        "/dmdf", $meta,
+        "/d", $Description,
+        $FilePath
+    )
+    try {
+        & $SignToolPath @signArgs
+        if ($LASTEXITCODE -ne 0) {
+            throw "signtool Trusted Signing failed (exit $LASTEXITCODE)"
+        }
+    } finally {
+        Remove-Item -LiteralPath $meta -Force -ErrorAction SilentlyContinue
+    }
+}
+
+$useTrusted = Test-TrustedSigningConfigured
 $doSign = $false
 if ($Sign) {
     $doSign = $true
@@ -94,10 +184,10 @@ if ($Sign) {
                 $env:WINTUNE_SIGN_ENABLED -eq "1")
     $hasPfxEnv = -not [string]::IsNullOrWhiteSpace($env:WINTUNE_SIGN_PFX_BASE64)
     $hasPfxPath = -not [string]::IsNullOrWhiteSpace($PfxPath) -and (Test-Path -LiteralPath $PfxPath)
-    if ($enabled -or $hasPfxEnv -or $hasPfxPath) {
+    if ($useTrusted -or $enabled -or $hasPfxEnv -or $hasPfxPath) {
         $doSign = $true
     } else {
-        Write-Host "Signing skipped (no WINTUNE_SIGN_* credentials / -PfxPath)."
+        Write-Host "Signing skipped (no Trusted Signing / WINTUNE_SIGN_* / -PfxPath)."
         Write-SigningStatusFile -ExePath $Path -Status "unsigned"
     }
 }
@@ -110,39 +200,43 @@ if ($doSign) {
 
     $tempPfx = $null
     try {
-        if ([string]::IsNullOrWhiteSpace($PfxPath)) {
-            if ([string]::IsNullOrWhiteSpace($env:WINTUNE_SIGN_PFX_BASE64)) {
-                Write-Error "Signing requested but no -PfxPath or WINTUNE_SIGN_PFX_BASE64."
-                exit 1
+        if ($useTrusted) {
+            Invoke-TrustedSigning -FilePath $Path -SignToolPath $SignTool
+        } else {
+            if ([string]::IsNullOrWhiteSpace($PfxPath)) {
+                if ([string]::IsNullOrWhiteSpace($env:WINTUNE_SIGN_PFX_BASE64)) {
+                    Write-Error "Signing requested but no Trusted Signing config, -PfxPath, or WINTUNE_SIGN_PFX_BASE64."
+                    exit 1
+                }
+                $bytes = [Convert]::FromBase64String($env:WINTUNE_SIGN_PFX_BASE64)
+                $tempPfx = Join-Path $env:TEMP ("wintune-sign-" + [guid]::NewGuid().ToString("n") + ".pfx")
+                [IO.File]::WriteAllBytes($tempPfx, $bytes)
+                $PfxPath = $tempPfx
             }
-            $bytes = [Convert]::FromBase64String($env:WINTUNE_SIGN_PFX_BASE64)
-            $tempPfx = Join-Path $env:TEMP ("wintune-sign-" + [guid]::NewGuid().ToString("n") + ".pfx")
-            [IO.File]::WriteAllBytes($tempPfx, $bytes)
-            $PfxPath = $tempPfx
-        }
 
-        if ([string]::IsNullOrWhiteSpace($Password)) {
-            $Password = $env:WINTUNE_SIGN_PASSWORD
-        }
-        if ($null -eq $Password) { $Password = "" }
+            if ([string]::IsNullOrWhiteSpace($Password)) {
+                $Password = $env:WINTUNE_SIGN_PASSWORD
+            }
+            if ($null -eq $Password) { $Password = "" }
 
-        Write-Host "Signing $Path ..."
-        $signArgs = @(
-            "sign",
-            "/fd", "SHA256",
-            "/td", "SHA256",
-            "/tr", $TimestampUrl,
-            "/f", $PfxPath,
-            "/d", $Description
-        )
-        if (-not [string]::IsNullOrWhiteSpace($Password)) {
-            $signArgs += @("/p", $Password)
-        }
-        $signArgs += $Path
+            Write-Host "Signing $Path (PFX fallback) ..."
+            $signArgs = @(
+                "sign",
+                "/fd", "SHA256",
+                "/td", "SHA256",
+                "/tr", $TimestampUrl,
+                "/f", $PfxPath,
+                "/d", $Description
+            )
+            if (-not [string]::IsNullOrWhiteSpace($Password)) {
+                $signArgs += @("/p", $Password)
+            }
+            $signArgs += $Path
 
-        & $SignTool @signArgs
-        if ($LASTEXITCODE -ne 0) {
-            throw "signtool sign failed (exit $LASTEXITCODE)"
+            & $SignTool @signArgs
+            if ($LASTEXITCODE -ne 0) {
+                throw "signtool sign failed (exit $LASTEXITCODE)"
+            }
         }
 
         Write-SigningStatusFile -ExePath $Path -Status "signed"

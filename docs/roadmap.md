@@ -165,10 +165,10 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 133–140 | Boot analysis depth | Done |
 | 141–148 | Fleet packs, still local | Done |
 | 149–153 | Release and WinGet automation | Done |
-| 154 | Azure Trusted Signing (OIDC) | Planned |
-| 155 | Winget manifest publish | Planned |
-| 156 | Retire `--schema-version 1` | Planned |
-| 157 | Opt-in update check | Planned |
+| 154 | Azure Trusted Signing (OIDC) | Done |
+| 155 | Winget manifest publish | Done |
+| 156 | Retire `--schema-version 1` | Done |
+| 157 | Opt-in update check | Done |
 
 Each planned phase is written out in [`milestones.md`](milestones.md).
 

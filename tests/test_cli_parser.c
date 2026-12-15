@@ -124,9 +124,16 @@ int main(void)
         wchar_t *argv[] = {
             L"wintune", L"scan", L"--json", L"--schema-version", L"1"
         };
+        expect_int(wt_cli_parse_argv(5, argv, &opts, &cmd), WT_EXIT_USAGE,
+                   "schema-version 1 retired");
+    }
+    {
+        wchar_t *argv[] = {
+            L"wintune", L"scan", L"--json", L"--schema-version", L"2"
+        };
         expect_int(wt_cli_parse_argv(5, argv, &opts, &cmd), WT_EXIT_OK,
-                   "schema-version");
-        expect_wstr(opts.schema_version, L"1", "schema pin 1");
+                   "schema-version 2");
+        expect_wstr(opts.schema_version, L"2", "schema pin 2");
     }
 
     expect_int(wt_power_scheme_from_token(L"performance"), WT_POWER_HIGH_PERF,

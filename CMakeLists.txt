@@ -161,6 +161,7 @@ add_executable(wintune
     src/cli/commands_tray.c
     src/cli/commands_fleet.c
     src/cli/commands_checksum.c
+    src/cli/commands_check_update.c
 
     # Phase 21 resources (icon, VERSIONINFO, manifest)
     ${CMAKE_BINARY_DIR}/wintune.rc
@@ -224,6 +225,7 @@ install(FILES
 #   iphlpapi -> network interface counters + TCP EStats (network/tui/top)
 #   ws2_32   -> address family constants for TCP table sampling
 #   dxgi     -> GPU adapter enumeration (Phase 28)
+#   winhttp  -> opt-in GitHub release check (Phase 157 check-update only)
 target_link_libraries(wintune PRIVATE
     pdh
     psapi
@@ -246,6 +248,7 @@ target_link_libraries(wintune PRIVATE
     crypt32
     bcrypt
     rpcrt4
+    winhttp
 )
 
 enable_testing()

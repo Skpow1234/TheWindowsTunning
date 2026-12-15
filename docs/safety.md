@@ -156,9 +156,9 @@ Run PowerShell as Administrator and try again.
 ## Privacy
 
 Default mode is local-only. No cloud, no telemetry, no account, no background
-upload, no network calls. Phase 157 is the only planned exception: an
-opt-in version check that sends no machine data and stays off until the user
-asks.
+upload, no network calls. Phase 157 is the only exception: `wintune
+check-update` (opt-in) queries GitHub `releases/latest` and sends no machine
+data, scan, or report. `scan`, `doctor`, and the service never call it.
 
 WinTune does **not** collect: files, documents, browser history, credentials,
 environment variables (by default), full command lines (by default), Wi-Fi

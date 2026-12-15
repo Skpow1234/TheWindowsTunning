@@ -238,20 +238,27 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
             }
         }
         else if (wcscmp(t, L"--schema-version") == 0) {
+            /* Phase 156: schema 1 pin retired; only schema 2 remains. */
             if (i + 1 < argc) {
                 const wchar_t *v = argv[++i];
-                if (wcscmp(v, L"1") != 0 && wcscmp(v, L"1.0") != 0 &&
-                    wcscmp(v, L"1.0.0") != 0 && wcscmp(v, L"2") != 0 &&
-                    wcscmp(v, L"2.0") != 0 && wcscmp(v, L"2.0.0") != 0) {
+                if (wcscmp(v, L"1") == 0 || wcscmp(v, L"1.0") == 0 ||
+                    wcscmp(v, L"1.0.0") == 0) {
                     fprintf(stderr,
-                            "wintune: --schema-version must be 1 or 2 "
-                            "(or 1.0.0 / 2.0.0)\n");
+                            "wintune: --schema-version 1 was removed "
+                            "(Phase 156). Use schema 2 (default).\n");
+                    return WT_EXIT_USAGE;
+                }
+                if (wcscmp(v, L"2") != 0 && wcscmp(v, L"2.0") != 0 &&
+                    wcscmp(v, L"2.0.0") != 0) {
+                    fprintf(stderr,
+                            "wintune: --schema-version must be 2 "
+                            "(or 2.0.0)\n");
                     return WT_EXIT_USAGE;
                 }
                 opts->schema_version = v;
             } else {
                 fprintf(stderr,
-                        "wintune: --schema-version requires 1 or 2\n");
+                        "wintune: --schema-version requires 2\n");
                 return WT_EXIT_USAGE;
             }
         }

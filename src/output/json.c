@@ -26,11 +26,9 @@ void wt_json_set_compact(WT_JsonWriter *w, int compact)
 
 void wt_json_set_emit_major(int major)
 {
-    if (major == 1) {
-        g_json_emit_major = 1;
-    } else {
-        g_json_emit_major = 2;
-    }
+    /* Phase 156: schema 1 retired; always emit schema 2. */
+    (void)major;
+    g_json_emit_major = 2;
 }
 
 int wt_json_emit_major(void)
@@ -40,9 +38,6 @@ int wt_json_emit_major(void)
 
 const char *wt_json_emit_schema_version(void)
 {
-    if (g_json_emit_major <= 1) {
-        return WT_JSON_SCHEMA_VERSION_V1;
-    }
     return WT_JSON_SCHEMA_VERSION;
 }
 
@@ -53,13 +48,11 @@ void wt_json_emit_schema_meta(WT_JsonWriter *w, const char *document)
     }
     wt_json_key(w, "schema_version");
     wt_json_string(w, wt_json_emit_schema_version());
-    if (g_json_emit_major >= 2) {
-        wt_json_key(w, "schema_compat_min");
-        wt_json_string(w, WT_JSON_SCHEMA_COMPAT_MIN);
-        if (document != NULL && document[0] != '\0') {
-            wt_json_key(w, "document");
-            wt_json_string(w, document);
-        }
+    wt_json_key(w, "schema_compat_min");
+    wt_json_string(w, WT_JSON_SCHEMA_COMPAT_MIN);
+    if (document != NULL && document[0] != '\0') {
+        wt_json_key(w, "document");
+        wt_json_string(w, document);
     }
 }
 
@@ -73,17 +66,8 @@ void wt_json_apply_cli_options(const WT_CliOptions *opts)
     if (opts->compact_json || opts->ndjson) {
         g_json_compact = 1;
     }
-    if (opts->schema_version != NULL) {
-        if (wcscmp(opts->schema_version, L"1") == 0 ||
-            wcscmp(opts->schema_version, L"1.0") == 0 ||
-            wcscmp(opts->schema_version, L"1.0.0") == 0) {
-            g_json_emit_major = 1;
-        } else if (wcscmp(opts->schema_version, L"2") == 0 ||
-                   wcscmp(opts->schema_version, L"2.0") == 0 ||
-                   wcscmp(opts->schema_version, L"2.0.0") == 0) {
-            g_json_emit_major = 2;
-        }
-    }
+    /* schema_version pin 1 removed (Phase 156); 2 is the only emit path. */
+    (void)opts->schema_version;
 }
 
 /* ------------------------------------------------------------------ */

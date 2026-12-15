@@ -25,6 +25,7 @@
 #include "cli/commands_apps.h"
 #include "cli/commands_fleet.h"
 #include "cli/commands_checksum.h"
+#include "cli/commands_check_update.h"
 #include "cli/commands_storage.h"
 #include "cli/commands_reliability.h"
 #include "cli/commands_memory.h"
@@ -78,7 +79,7 @@ static void wt_print_usage(void)
         "  --log-file <path> Append verbose/debug logs to a file (also stderr)\n"
         "  --theme <name>    TUI theme: default|compact|mono|high-contrast|ssh\n"
         "  --frames <n>      TUI smoke: render n frames then quit (CI-friendly)\n"
-        "  --schema-version  JSON schema major: 1 (legacy pin) or 2 (default)\n"
+        "  --schema-version  JSON schema major (2 only; schema 1 removed)\n"
         "  --include-network Opt-in per-process TCP and UDP byte rates (extra overhead; top/tui)\n"
         "  --page <n>        top: 1-based page of the full process list\n"
         "  --page-size <n>   top: rows per page (default 32, max 32)\n",
@@ -336,6 +337,8 @@ int wt_cli_run(int argc, wchar_t **argv)
         rc = wt_cmd_fleet(&opts);
     } else if (wcscmp(command, L"checksum") == 0) {
         rc = wt_cmd_checksum(&opts);
+    } else if (wcscmp(command, L"check-update") == 0) {
+        rc = wt_cmd_check_update(&opts);
     } else if (wcscmp(command, L"commands") == 0) {
         /* Phase 124: inventory for scripting (JSON preferred). */
         if (opts.json || opts.ndjson) {

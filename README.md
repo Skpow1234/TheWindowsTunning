@@ -483,7 +483,7 @@ end-user release polish.
 | 133–140 | Boot analysis depth (medians, unsigned drivers, tray arm, confidence, trace cleanup) | Done |
 | 141–148 | Fleet packs (schema 2 check, CSV, redact, diff; no upload) | Done |
 | 149–153 | Release (winget hashes, CRT gate, SIGNING notes, checksum, PATH) | Done |
-| 154–157 | Trusted Signing, winget publish, schema 1 retirement, opt-in update check | Planned |
+| 154–157 | Trusted Signing, winget publish, schema 1 retirement, opt-in update check | Done |
 
 Unknown commands print a clear notice and exit non-zero (usage).
 

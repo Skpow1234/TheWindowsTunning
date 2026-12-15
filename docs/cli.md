@@ -73,7 +73,7 @@ wintune apply --help
 --fail-on high|critical  # doctor: exit 15 when severity threshold matches
 --via-service      # route privileged work through WinTune service
 --log-file <path>  # append verbose/debug logs to a file (also stderr)
---schema-version 1|2  # JSON schema major pin (default 2; see json-schema.md)
+--schema-version 2    # JSON schema major (2 only; schema 1 removed — Phase 156)
 ```
 
 #### `--log-file` line format (Phase 123)

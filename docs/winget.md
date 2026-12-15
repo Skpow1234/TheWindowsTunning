@@ -44,9 +44,18 @@ GitHub Release.
 winget validate .\packaging\winget\
 ```
 
-5. Open a PR under `manifests/w/WinTune/WinTune/<version>/` in `winget-pkgs`.
-   Phase 155 turns this step into a post-release submission. It does not run
-   on pull requests.
+5. Submit to `winget-pkgs` (Phase 155). After a **stable** GitHub Release,
+   either run locally or enable the Release workflow job:
+
+```powershell
+.\scripts\update-winget-hashes.ps1 -Version <ver>
+.\scripts\publish-winget.ps1 -Version <ver>          # needs gh + token
+.\scripts\publish-winget.ps1 -Version <ver> -DryRun  # preview only
+```
+
+   CI job `publish-winget` runs only when `vars.WINTUNE_WINGET_PUBLISH=true`
+   and `secrets.WINTUNE_WINGET_GH_TOKEN` is set. **It does not run on pull
+   requests.**
 
 ## Notes
 

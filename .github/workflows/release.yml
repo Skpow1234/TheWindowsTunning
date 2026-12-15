@@ -51,15 +51,31 @@ jobs:
     needs: resolve-version
     runs-on: windows-latest
     timeout-minutes: 45
+    # Phase 154: OIDC for Azure Trusted Signing (tenant names stay in vars/secrets).
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
+      - name: Azure login (Trusted Signing OIDC)
+        if: ${{ vars.WINTUNE_TRUSTED_SIGNING == 'true' }}
+        uses: azure/login@a457da9ea143d694b1b9c7c869ebb04ebe844ef5 # v2.3.0
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
       - name: Package x64
         shell: pwsh
         env:
+          WINTUNE_TRUSTED_SIGNING: ${{ vars.WINTUNE_TRUSTED_SIGNING }}
+          WINTUNE_TS_ENDPOINT: ${{ vars.WINTUNE_TS_ENDPOINT }}
+          WINTUNE_TS_ACCOUNT: ${{ vars.WINTUNE_TS_ACCOUNT }}
+          WINTUNE_TS_PROFILE: ${{ vars.WINTUNE_TS_PROFILE }}
           WINTUNE_SIGN_ENABLED: ${{ vars.WINTUNE_SIGN_ENABLED }}
           WINTUNE_SIGN_PFX_BASE64: ${{ secrets.WINTUNE_SIGN_PFX_BASE64 }}
           WINTUNE_SIGN_PASSWORD: ${{ secrets.WINTUNE_SIGN_PASSWORD }}
@@ -72,7 +88,8 @@ jobs:
         shell: pwsh
         run: |
           $exe = "dist\WinTune-${{ needs.resolve-version.outputs.value }}-win-x64\wintune.exe"
-          $require = ($env:WINTUNE_SIGN_ENABLED -eq "true" -or $env:WINTUNE_SIGN_ENABLED -eq "1")
+          $require = ($env:WINTUNE_SIGN_ENABLED -eq "true" -or $env:WINTUNE_SIGN_ENABLED -eq "1" -or
+                      $env:WINTUNE_TRUSTED_SIGNING -eq "true" -or $env:WINTUNE_TRUSTED_SIGNING -eq "1")
           if ($require) {
             .\scripts\sign.ps1 -Path $exe -Verify -RequireSigned
           } else {
@@ -80,6 +97,7 @@ jobs:
           }
         env:
           WINTUNE_SIGN_ENABLED: ${{ vars.WINTUNE_SIGN_ENABLED }}
+          WINTUNE_TRUSTED_SIGNING: ${{ vars.WINTUNE_TRUSTED_SIGNING }}
 
       - name: Install Inno Setup (optional installer)
         shell: pwsh
@@ -296,3 +314,40 @@ jobs:
             dist/WinTune-${{ needs.resolve-version.outputs.value }}-win-arm64-setup.exe.sha256
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Phase 155: submit winget manifests after a stable release only (never on PRs).
+  publish-winget:
+    name: Publish winget manifests
+    needs: [resolve-version, release]
+    if: ${{ needs.resolve-version.outputs.channel == 'stable' && needs.release.result == 'success' && vars.WINTUNE_WINGET_PUBLISH == 'true' }}
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Download x64 release zip
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: wintune-x64
+          path: dist
+
+      - name: Fill winget hashes (Phase 149)
+        shell: pwsh
+        run: |
+          .\scripts\update-winget-hashes.ps1 -Version ${{ needs.resolve-version.outputs.value }} -SkipArm64
+
+      - name: Open winget-pkgs PR
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.WINTUNE_WINGET_GH_TOKEN }}
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:GH_TOKEN)) {
+            Write-Error "Set repository secret WINTUNE_WINGET_GH_TOKEN to submit to winget-pkgs."
+            exit 1
+          }
+          .\scripts\publish-winget.ps1 -Version ${{ needs.resolve-version.outputs.value }}

@@ -894,33 +894,39 @@ These were described in the docs and had no phase.
 
 ### Phase 154 — Azure Trusted Signing
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Sign release binaries with Azure Trusted Signing over GitHub
 OIDC, before the zip. Do not store a long-lived certificate or client secret
 in the repo. Keep the existing PFX path as a fallback. `signtool verify /pa`
 stays the release gate. Tenant-specific names stay out of the public
 workflow.
+`sign.ps1` Trusted Signing path + Release `azure/login` when
+`WINTUNE_TRUSTED_SIGNING=true` (endpoint/account/profile via repo vars).
 
 ### Phase 155 — Winget manifest publish
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** After a stable release, submit `packaging/winget/` to
 winget-pkgs. Phase 149 fills the hashes. This phase performs the submission.
 It does not run on pull requests.
+`scripts/publish-winget.ps1` + Release job gated on stable +
+`WINTUNE_WINGET_PUBLISH`.
 
 ### Phase 156 — Retire schema 1
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Remove the `--schema-version 1` pin after the deprecation window
 documented in `json-changelog.md`. Default output stays schema 2.
+`--schema-version 1` is a usage error; emit path is schema 2 only.
 
 ### Phase 157 — Opt-in update check
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add an opt-in check for a newer GitHub release. Off by default.
 It sends no machine data, scan, or report. `scan`, `doctor`, and the service
 do not call it. This is the only network exception in this file.
+`wintune check-update` (WinHTTP → GitHub releases/latest only).
