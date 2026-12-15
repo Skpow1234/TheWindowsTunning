@@ -52,6 +52,13 @@ WT_Result wt_service_uninstall(void);
 WT_Result wt_service_start(void);
 WT_Result wt_service_stop(void);
 
+/* Phase 130: rewrite SCM ImagePath to the current module + " service run". */
+WT_Result wt_service_update_binpath(void);
+
+/* Phase 129 helpers: current exe path and expected SCM binpath string. */
+WT_Result wt_service_current_exe_path(wchar_t *out, size_t count);
+WT_Result wt_service_expected_binpath(wchar_t *out, size_t count);
+
 WT_Result wt_service_query_state(WT_ServiceInstallState *state,
                                  int *pipe_reachable);
 

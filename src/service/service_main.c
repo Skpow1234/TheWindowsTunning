@@ -2,6 +2,7 @@
 
 #include "platform/paths.h"
 #include "platform/service_ipc.h"
+#include "common/error.h"
 #include "common/log.h"
 
 #include <windows.h>
@@ -62,6 +63,17 @@ static DWORD WINAPI wt_service_worker(LPVOID param)
         (void)wt_paths_ensure_dir(dir);
     }
 
+    /* Phase 132: local service log under ProgramData (never remote). */
+    {
+        wchar_t log_path[MAX_PATH];
+        if (wt_paths_service_log_file(log_path, ARRAYSIZE(log_path)) == WT_OK) {
+            if (wt_log_open_file(log_path) == WT_OK) {
+                wt_log_set_level(WT_LOG_INFO);
+                WT_LOGI("WinTune service worker started (local log only)");
+            }
+        }
+    }
+
     (void)wt_service_run_scan_and_cache();
 
     g_scan_timer = NULL;
@@ -97,7 +109,7 @@ static DWORD WINAPI wt_service_worker(LPVOID param)
         HANDLE pipe = INVALID_HANDLE_VALUE;
         WT_Result pr = wt_service_ipc_create_pipe_instance(&pipe);
         if (pr != WT_OK) {
-            WT_LOGW("CreateNamedPipe failed");
+            WT_LOGW("CreateNamedPipe failed (%s)", wt_result_to_string(pr));
             Sleep(1000);
             continue;
         }

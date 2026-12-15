@@ -525,8 +525,14 @@ Test-JsonOk "apps --json" @("apps", "--json") -MustContain @("apps")
 Test-ExpectOk "boot analyze" @("boot", "analyze") -AllowAccessDenied
 Test-JsonOk "boot analyze --json" @("boot", "analyze", "--json") -MustContain @("boot") -AllowAccessDenied
 
-Test-ExpectOk "service status" @("service", "status")
-Test-JsonOk "service status --json" @("service", "status", "--json") -MustContain @("installed")
+Test-ExpectOk "service status" @("service", "status") `
+    -StdoutContains @("Self-apply:", "never", "Scan cache:")
+Test-JsonOk "service status --json" @("service", "status", "--json") `
+    -MustContain @("installed", "applies_changes_automatically", "last_scan_cached",
+                   "last_scan_age_seconds")
+# Phase 129: repair diagnoses even when the service is absent (exit 12).
+Test-ExpectExit "service repair" @("service", "repair", "--dry-run") `
+    -ExitCodes @(0, 12)
 
 Test-ExpectOk "rollback list" @("rollback", "list")
 Test-JsonOk "rollback list --json" @("rollback", "list", "--json")

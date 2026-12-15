@@ -177,16 +177,19 @@ WT_Result wt_service_ipc_acl_remove(void)
 
 void wt_service_ipc_print_access_denied(FILE *out)
 {
+    WT_IpcAclMode mode = WT_IPC_ACL_ADMIN;
     if (out == NULL) {
         return;
     }
+    (void)wt_service_ipc_acl_load(&mode);
     fputs("Access to the WinTune named pipe was denied by the pipe ACL.\n", out);
+    fprintf(out, "Current pipe ACL mode: %s — %s\n",
+            wt_service_ipc_acl_name(mode), wt_service_ipc_acl_describe(mode));
     fputs("The service accepts only local SYSTEM / Administrators "
           "(and rejects remote clients).\n", out);
     fputs("Run an elevated shell, or use a process in the Administrators group.\n",
           out);
-    fputs("Check mode: wintune service status   "
-          "(pipe_acl: admin | admin-only)\n", out);
+    fputs("Check mode: wintune service status\n", out);
     fputs("Change mode (admin): wintune service set-pipe-acl admin\n", out);
 }
 

@@ -125,6 +125,35 @@ WT_Result wt_paths_last_scan_file(wchar_t *out, size_t count)
     return WT_OK;
 }
 
+WT_Result wt_paths_service_log_file(wchar_t *out, size_t count)
+{
+    wchar_t dir[MAX_PATH];
+    wchar_t logs[MAX_PATH];
+    WT_Result r;
+    if (out == NULL || count == 0) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    r = wt_paths_program_data_dir(dir, ARRAYSIZE(dir));
+    if (r != WT_OK) {
+        return r;
+    }
+    if (FAILED(StringCchPrintfW(logs, ARRAYSIZE(logs), L"%s\\logs", dir))) {
+        return WT_ERR_BUFFER_TOO_SMALL;
+    }
+    r = wt_paths_ensure_dir(dir);
+    if (r != WT_OK) {
+        return r;
+    }
+    r = wt_paths_ensure_dir(logs);
+    if (r != WT_OK) {
+        return r;
+    }
+    if (FAILED(StringCchPrintfW(out, count, L"%s\\service.log", logs))) {
+        return WT_ERR_BUFFER_TOO_SMALL;
+    }
+    return WT_OK;
+}
+
 WT_Result wt_paths_reports_dir(wchar_t *out, size_t count)
 {
     if (out == NULL || count == 0) {

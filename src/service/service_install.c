@@ -30,9 +30,66 @@ static WT_Result wt_service_build_binpath(wchar_t *out, size_t count)
     return WT_OK;
 }
 
+WT_Result wt_service_current_exe_path(wchar_t *out, size_t count)
+{
+    return wt_service_get_exe_path(out, count);
+}
+
+WT_Result wt_service_expected_binpath(wchar_t *out, size_t count)
+{
+    return wt_service_build_binpath(out, count);
+}
+
 static SC_HANDLE wt_service_open_scm(unsigned desired_access)
 {
     return OpenSCManagerW(NULL, NULL, desired_access);
+}
+
+WT_Result wt_service_update_binpath(void)
+{
+    wchar_t binpath[1024];
+    WT_Result r;
+    SC_HANDLE scm;
+    SC_HANDLE svc;
+
+    if (!wt_is_process_elevated()) {
+        return WT_ERR_ACCESS_DENIED;
+    }
+    r = wt_service_build_binpath(binpath, ARRAYSIZE(binpath));
+    if (r != WT_OK) {
+        return r;
+    }
+
+    scm = wt_service_open_scm(SC_MANAGER_CONNECT);
+    if (scm == NULL) {
+        return WT_ERR_WIN32;
+    }
+    svc = OpenServiceW(scm, WT_SERVICE_NAME, SERVICE_CHANGE_CONFIG);
+    if (svc == NULL) {
+        DWORD err = GetLastError();
+        CloseServiceHandle(scm);
+        if (err == ERROR_SERVICE_DOES_NOT_EXIST) {
+            return WT_ERR_NOT_FOUND;
+        }
+        if (err == ERROR_ACCESS_DENIED) {
+            return WT_ERR_ACCESS_DENIED;
+        }
+        return WT_ERR_WIN32;
+    }
+    if (!ChangeServiceConfigW(svc, SERVICE_NO_CHANGE, SERVICE_NO_CHANGE,
+                              SERVICE_NO_CHANGE, binpath, NULL, NULL, NULL, NULL,
+                              NULL, NULL)) {
+        DWORD err = GetLastError();
+        CloseServiceHandle(svc);
+        CloseServiceHandle(scm);
+        if (err == ERROR_ACCESS_DENIED) {
+            return WT_ERR_ACCESS_DENIED;
+        }
+        return WT_ERR_WIN32;
+    }
+    CloseServiceHandle(svc);
+    CloseServiceHandle(scm);
+    return WT_OK;
 }
 
 const char *wt_service_account_kind_name(WT_ServiceAccountKind kind)

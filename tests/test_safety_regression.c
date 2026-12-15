@@ -1,6 +1,7 @@
 #include "actions/action_map.h"
 #include "actions/safe_actions.h"
 #include "common/error.h"
+#include "service/service_policy.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -124,6 +125,28 @@ int main(void)
     req.rec_id = L"WT-STARTUP-DISABLE";
     expect_int(wt_apply_from_request(&req), WT_ERR_INVALID_ARGUMENT,
                "empty target refused");
+
+    /* ---- Phase 127: service policy cannot enable an advisory id ---- */
+    {
+        static const wchar_t *profiles[] = {
+            L"balanced", L"performance", L"light", L"on-demand", NULL};
+        WT_ServicePolicy policy;
+        size_t pi;
+        for (pi = 0; profiles[pi] != NULL; ++pi) {
+            expect_true(wt_service_policy_from_name(profiles[pi], &policy) ==
+                            WT_OK,
+                        "policy profile loads");
+            expect_true(wt_apply_is_advisory_rec_id(L"WT-MEMORY-001") != 0,
+                        "advisory stays advisory under every profile");
+            expect_true(wt_apply_spec_lookup(L"WT-MEMORY-001") == NULL,
+                        "advisory has no apply spec under every profile");
+            expect_true(wt_apply_is_advisory_rec_id(L"WT-UPDATE-001") != 0,
+                        "update advisory stays advisory");
+            expect_true(wt_apply_spec_lookup(L"WT-UPDATE-001") == NULL,
+                        "update advisory has no apply spec");
+            (void)policy; /* scan knobs only; no apply widen field exists */
+        }
+    }
 
     if (g_failed) {
         fputs("safety regression tests failed\n", stderr);

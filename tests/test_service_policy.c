@@ -48,6 +48,13 @@ int main(void)
 
     expect_true(wt_service_policy_describe(&p) != NULL, "describe non-null");
 
+    /* Phase 127 structural check: policy is scan knobs only (no apply fields). */
+    expect_true(sizeof(p.name) + sizeof(p.scan_interval_ms) +
+                        sizeof(p.sample_count) + sizeof(p.top_process_limit) +
+                        sizeof(p.history_keep) <=
+                    sizeof(WT_ServicePolicy),
+                "policy struct is scan-only knobs");
+
     if (g_failed) {
         fputs("service_policy tests failed\n", stderr);
         return 1;

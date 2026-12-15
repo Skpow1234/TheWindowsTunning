@@ -384,6 +384,7 @@ wt_add_unit_test(test_safety_regression
     src/system/file_identity.c
     src/system/privilege.c
     src/core/impact_score.c
+    src/service/service_policy.c
     src/common/error.c
     src/common/log.c
     src/common/utf8.c

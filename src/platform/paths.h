@@ -12,6 +12,8 @@ WT_Result wt_paths_history_dir(wchar_t *out, size_t count);
 WT_Result wt_paths_ensure_dir(const wchar_t *dir);
 WT_Result wt_paths_program_data_dir(wchar_t *out, size_t count);
 WT_Result wt_paths_last_scan_file(wchar_t *out, size_t count);
+/* Phase 132: %ProgramData%\WinTune\logs\service.log */
+WT_Result wt_paths_service_log_file(wchar_t *out, size_t count);
 
 /* User reports folder: %USERPROFILE%\\Documents\\WinTune\\Reports */
 WT_Result wt_paths_reports_dir(wchar_t *out, size_t count);

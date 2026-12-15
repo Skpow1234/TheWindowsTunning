@@ -336,11 +336,14 @@ static const WT_CliHelpEntry g_help[] = {
         "Install/manage the local WinTune Windows service.",
         "subcommands",
         "subcommands",
-        "wintune service status|install|uninstall|start|stop [--json]",
-        "  status              Read-only\n"
+        "wintune service status|repair|install|uninstall|start|stop [--json]",
+        "  status              Read-only (cache age, no self-apply)\n"
+        "  repair              Check path/state/pipe; update ImagePath if moved\n"
         "  install/uninstall/start/stop   Mutating (admin)\n"
-        "  --auto-start / --account / --profile / --pipe-acl / --json",
-        "0 ok; 2 usage; 11 access_denied; 12 not_found; 20 error"
+        "  --auto-start / --account / --profile / --pipe-acl / --json\n"
+        "  --yes / --dry-run   repair path update confirm / diagnose-only",
+        "0 ok; 2 usage; 11 access_denied; 12 not_found; 20 error\n"
+        "Uninstall removes service + ProgramData ACL/policy; leaves rollback."
     },
     {
         L"tray",

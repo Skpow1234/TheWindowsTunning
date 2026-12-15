@@ -479,7 +479,8 @@ end-user release polish.
 | 81 | Per-command help (flags / exits / mutate) | Done |
 | 82–114 | Explain, apply, history, TUI polish | Done |
 | 115–124 | TUI read-only contract, CLI/JSON automation | Done |
-| 125–157 | Service, boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
+| 125–132 | Local service ops (cache age, repair, log) | Done |
+| 133–157 | Boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
 
 Unknown commands print a clear notice and exit non-zero (usage).
 

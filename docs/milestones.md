@@ -674,51 +674,58 @@ Also `--fail-on critical`. Exit code **15** (`threshold`).
 
 ### Phase 125 — Cache age
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Show scan-cache age in `wintune service status`.
+Text + JSON `last_scan_cached` / `last_scan_age_seconds` (also IPC status).
 
 ### Phase 126 — No self-apply
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** State in status that the service never applies changes by itself.
+`applies_changes_automatically: false` / “Self-apply: never”.
 
 ### Phase 127 — Policy cannot widen apply
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add a test that a policy profile cannot enable an advisory id.
+`test_safety_regression` loops balanced/performance/light/on-demand.
 
 ### Phase 128 — ACL denied message
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Print the pipe ACL mode when a client gets access denied.
+`wt_service_ipc_print_access_denied` loads and prints the current mode.
 
 ### Phase 129 — Service repair
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add `wintune service repair` to check binary path, state, and pipe reachability.
 
 ### Phase 130 — Moved binary
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Update the service binary path when the exe moves.
+`repair` (elevated, not `--dry-run`) calls `wt_service_update_binpath`.
 
 ### Phase 131 — Uninstall scope
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** On uninstall, remove the service and the ACL file. Leave rollback unless asked.
+Uninstall message documents LOCALAPPDATA rollback/history left in place.
 
 ### Phase 132 — Local service log
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Write service failures to the local WinTune log, not to a remote endpoint.
+`%ProgramData%\WinTune\logs\service.log` opened when the service worker starts.
 
 ---
 

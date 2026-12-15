@@ -311,27 +311,67 @@ WT_Result wt_service_handle_request(const char *request_json,
         (void)wt_now_iso8601_utc(ts, sizeof(ts));
         wchar_t scan_path[MAX_PATH];
         int has_scan = 0;
+        long long age_sec = -1;
         if (wt_paths_last_scan_file(scan_path, ARRAYSIZE(scan_path)) == WT_OK &&
             GetFileAttributesW(scan_path) != INVALID_FILE_ATTRIBUTES) {
+            HANDLE hf = CreateFileW(scan_path, GENERIC_READ,
+                                    FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                    OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
             has_scan = 1;
+            if (hf != INVALID_HANDLE_VALUE) {
+                FILETIME ft = {0};
+                if (GetFileTime(hf, NULL, NULL, &ft)) {
+                    ULARGE_INTEGER written, now;
+                    FILETIME now_ft;
+                    GetSystemTimeAsFileTime(&now_ft);
+                    written.LowPart = ft.dwLowDateTime;
+                    written.HighPart = ft.dwHighDateTime;
+                    now.LowPart = now_ft.dwLowDateTime;
+                    now.HighPart = now_ft.dwHighDateTime;
+                    if (now.QuadPart >= written.QuadPart) {
+                        age_sec = (long long)((now.QuadPart - written.QuadPart) /
+                                              10000000ULL);
+                    }
+                }
+                CloseHandle(hf);
+            }
         }
         WT_ServicePolicy policy;
         (void)wt_service_policy_load(&policy);
         WT_IpcAclMode pipe_acl = WT_IPC_ACL_ADMIN;
         (void)wt_service_ipc_acl_load(&pipe_acl);
-        char buf[768];
-        snprintf(buf, sizeof(buf),
-                 "{\"ok\":true,\"cmd\":\"status\",\"running\":true,"
-                 "\"elevated\":%s,\"last_scan_cached\":%s,"
-                 "\"policy\":\"%s\",\"scan_interval_ms\":%u,"
-                 "\"sample_count\":%u,\"history_keep\":%u,"
-                 "\"pipe_acl\":\"%s\",\"reject_remote\":true,"
-                 "\"timestamp_utc\":\"%s\"}",
-                 wt_is_process_elevated() ? "true" : "false",
-                 has_scan ? "true" : "false", policy.name,
-                 policy.scan_interval_ms, policy.sample_count,
-                 policy.history_keep, wt_service_ipc_acl_name(pipe_acl),
-                 ts[0] != '\0' ? ts : "");
+        char buf[960];
+        if (age_sec >= 0) {
+            snprintf(buf, sizeof(buf),
+                     "{\"ok\":true,\"cmd\":\"status\",\"running\":true,"
+                     "\"elevated\":%s,\"last_scan_cached\":%s,"
+                     "\"last_scan_age_seconds\":%lld,"
+                     "\"applies_changes_automatically\":false,"
+                     "\"policy\":\"%s\",\"scan_interval_ms\":%u,"
+                     "\"sample_count\":%u,\"history_keep\":%u,"
+                     "\"pipe_acl\":\"%s\",\"reject_remote\":true,"
+                     "\"timestamp_utc\":\"%s\"}",
+                     wt_is_process_elevated() ? "true" : "false",
+                     has_scan ? "true" : "false", age_sec, policy.name,
+                     policy.scan_interval_ms, policy.sample_count,
+                     policy.history_keep, wt_service_ipc_acl_name(pipe_acl),
+                     ts[0] != '\0' ? ts : "");
+        } else {
+            snprintf(buf, sizeof(buf),
+                     "{\"ok\":true,\"cmd\":\"status\",\"running\":true,"
+                     "\"elevated\":%s,\"last_scan_cached\":%s,"
+                     "\"last_scan_age_seconds\":null,"
+                     "\"applies_changes_automatically\":false,"
+                     "\"policy\":\"%s\",\"scan_interval_ms\":%u,"
+                     "\"sample_count\":%u,\"history_keep\":%u,"
+                     "\"pipe_acl\":\"%s\",\"reject_remote\":true,"
+                     "\"timestamp_utc\":\"%s\"}",
+                     wt_is_process_elevated() ? "true" : "false",
+                     has_scan ? "true" : "false", policy.name,
+                     policy.scan_interval_ms, policy.sample_count,
+                     policy.history_keep, wt_service_ipc_acl_name(pipe_acl),
+                     ts[0] != '\0' ? ts : "");
+        }
         size_t n = strlen(buf);
         char *copy = (char *)malloc(n + 1u);
         if (copy == NULL) {

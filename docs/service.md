@@ -120,8 +120,19 @@ wintune service install --account "DOMAIN\User" --account-password "<secret>"
 
 Combine with `--auto-start` when you want the agent to start at boot.
 
-`wintune service status` shows the installed start type, account name, and
-whether the pipe is reachable.
+`wintune service status` shows the installed start type, account name, pipe
+reachability, **scan-cache age**, and that the service **never applies changes
+by itself** (client-driven apply only).
+
+### Repair (moved binary)
+
+```powershell
+wintune service repair --dry-run   # diagnose path / state / pipe
+wintune service repair --yes       # elevated: rewrite SCM ImagePath
+```
+
+When the portable exe moves, `repair` updates the service binary path to
+`"<current-exe>" service run` without a full reinstall.
 
 ### Install workflow (admin PowerShell)
 
@@ -137,6 +148,13 @@ whether the pipe is reachable.
 wintune service stop
 wintune service uninstall
 ```
+
+Uninstall removes the SCM registration plus `%ProgramData%\WinTune` policy and
+pipe ACL files. **Rollback and history under `%LOCALAPPDATA%\WinTune` are left
+in place** unless you delete them yourself.
+
+Service failures append to `%ProgramData%\WinTune\logs\service.log` (local only;
+no remote endpoint).
 
 ## CLI integration: `--via-service`
 

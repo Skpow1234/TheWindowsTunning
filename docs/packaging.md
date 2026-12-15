@@ -139,11 +139,14 @@ Append diagnostic logs to a file (mirrored to stderr when logging is enabled):
 
 ```powershell
 wintune scan --verbose --log-file C:\ProgramData\WinTune\logs\scan.log
-wintune service run   # Phase 132 adds a default log under ProgramData
 ```
 
+The Windows service opens `%ProgramData%\WinTune\logs\service.log` by default
+when `service run` starts (Phase 132). That log is local-only — WinTune does
+not ship service failures to a remote endpoint.
+
 Parent directories are created when possible. Combine with `--verbose` or
-`--debug` for more detail.
+`--debug` for more detail. Line format: [`cli.md`](cli.md) (`[<LEVEL>] …`).
 
 ---
 

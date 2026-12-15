@@ -1,13 +1,16 @@
 #include "cli/commands_service.h"
 #include "service/service.h"
 #include "service/service_policy.h"
+#include "platform/paths.h"
 #include "platform/service_ipc.h"
 #include "platform/service_client.h"
 #include "system/privilege.h"
+#include "cli/exit_codes.h"
 
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
+#include <windows.h>
 
 static const char *wt_service_state_name(WT_ServiceInstallState st)
 {
@@ -84,9 +87,63 @@ static void wt_service_print_policy(const WT_ServicePolicy *p, int json)
     printf("  History keep:     %u prior last_scan file(s)\n", p->history_keep);
 }
 
+static void wt_service_last_scan_age(int *has_scan, long long *age_sec)
+{
+    wchar_t scan_path[MAX_PATH];
+    *has_scan = 0;
+    *age_sec = -1;
+    if (wt_paths_last_scan_file(scan_path, ARRAYSIZE(scan_path)) != WT_OK ||
+        GetFileAttributesW(scan_path) == INVALID_FILE_ATTRIBUTES) {
+        return;
+    }
+    *has_scan = 1;
+    {
+        HANDLE hf = CreateFileW(scan_path, GENERIC_READ,
+                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                                OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (hf == INVALID_HANDLE_VALUE) {
+            return;
+        }
+        FILETIME ft = {0};
+        if (GetFileTime(hf, NULL, NULL, &ft)) {
+            ULARGE_INTEGER written, now;
+            FILETIME now_ft;
+            GetSystemTimeAsFileTime(&now_ft);
+            written.LowPart = ft.dwLowDateTime;
+            written.HighPart = ft.dwHighDateTime;
+            now.LowPart = now_ft.dwLowDateTime;
+            now.HighPart = now_ft.dwHighDateTime;
+            if (now.QuadPart >= written.QuadPart) {
+                *age_sec = (long long)((now.QuadPart - written.QuadPart) /
+                                       10000000ULL);
+            }
+        }
+        CloseHandle(hf);
+    }
+}
+
+static void wt_service_print_age_human(long long age_sec)
+{
+    if (age_sec < 0) {
+        printf("unknown\n");
+        return;
+    }
+    if (age_sec < 60) {
+        printf("%llds\n", age_sec);
+    } else if (age_sec < 3600) {
+        printf("%lldm %llds\n", age_sec / 60, age_sec % 60);
+    } else if (age_sec < 86400) {
+        printf("%lldh %lldm\n", age_sec / 3600, (age_sec % 3600) / 60);
+    } else {
+        printf("%lldd %lldh\n", age_sec / 86400, (age_sec % 86400) / 3600);
+    }
+}
+
 static int wt_service_cmd_status(const WT_CliOptions *opts)
 {
     WT_ServiceConfigInfo info;
+    int has_scan = 0;
+    long long age_sec = -1;
     WT_Result r = wt_service_query_config(&info);
     if (r != WT_OK) {
         fprintf(stderr, "wintune: service status failed (%s)\n",
@@ -98,6 +155,7 @@ static int wt_service_cmd_status(const WT_CliOptions *opts)
     (void)wt_service_policy_load(&policy);
     WT_IpcAclMode pipe_acl = WT_IPC_ACL_ADMIN;
     (void)wt_service_ipc_acl_load(&pipe_acl);
+    wt_service_last_scan_age(&has_scan, &age_sec);
 
     if (opts != NULL && opts->json) {
         printf("{\n");
@@ -116,6 +174,13 @@ static int wt_service_cmd_status(const WT_CliOptions *opts)
         printf("  \"pipe_acl_description\": \"%s\",\n",
                wt_service_ipc_acl_describe(pipe_acl));
         printf("  \"reject_remote_clients\": true,\n");
+        printf("  \"applies_changes_automatically\": false,\n");
+        printf("  \"last_scan_cached\": %s,\n", has_scan ? "true" : "false");
+        if (age_sec >= 0) {
+            printf("  \"last_scan_age_seconds\": %lld,\n", age_sec);
+        } else {
+            printf("  \"last_scan_age_seconds\": null,\n");
+        }
         wt_service_print_policy(&policy, 1);
         printf("  \"elevated_cli\": %s\n",
                wt_is_process_elevated() ? "true" : "false");
@@ -141,6 +206,14 @@ static int wt_service_cmd_status(const WT_CliOptions *opts)
     printf("  Pipe ACL:         %s\n", wt_service_ipc_acl_name(pipe_acl));
     printf("  Pipe ACL detail:  %s\n", wt_service_ipc_acl_describe(pipe_acl));
     printf("  Remote clients:   rejected\n");
+    printf("  Self-apply:       never (client-driven apply only)\n");
+    printf("  Scan cache:       %s", has_scan ? "present" : "none");
+    if (has_scan) {
+        printf(" (age ");
+        wt_service_print_age_human(age_sec);
+    } else {
+        printf("\n");
+    }
     wt_service_print_policy(&policy, 0);
     printf("  CLI elevated:     %s\n",
            wt_is_process_elevated() ? "yes" : "no");
@@ -152,6 +225,7 @@ static int wt_service_cmd_status(const WT_CliOptions *opts)
     printf("  --account localservice    NT AUTHORITY\\LocalService\n");
     printf("  --account virtual         NT SERVICE\\WinTune (VSA)\n");
     printf("  --account DOMAIN\\User     custom account + --account-password\n");
+    printf("Repair:           wintune service repair [--yes]\n");
     printf("Use via CLI:      wintune scan --via-service\n");
     return 0;
 }
@@ -376,7 +450,103 @@ static int wt_service_cmd_uninstall(void)
     printf("WinTune service uninstalled.\n");
     printf("Policy and pipe ACL files under %%ProgramData%%\\WinTune removed "
            "when present.\n");
+    /* Phase 131: leave local rollback / history unless the user deletes them. */
+    printf("Rollback and history under %%LOCALAPPDATA%%\\WinTune were left in "
+           "place.\n");
     return 0;
+}
+
+static int wt_service_cmd_repair(const WT_CliOptions *opts)
+{
+    WT_ServiceConfigInfo info;
+    wchar_t expected[1024];
+    wchar_t exe[MAX_PATH];
+    int path_ok = 0;
+    int fix = (opts != NULL && (opts->yes || !opts->dry_run));
+    WT_Result r;
+
+    /* Diagnose always; fix ImagePath when elevated unless --dry-run. */
+    if (opts != NULL && opts->dry_run) {
+        fix = 0;
+    } else if (opts != NULL && opts->yes) {
+        fix = 1;
+    } else {
+        /* Default repair: fix path when elevated and mismatched. */
+        fix = wt_is_process_elevated() ? 1 : 0;
+    }
+
+    r = wt_service_query_config(&info);
+    if (r != WT_OK) {
+        fprintf(stderr, "wintune: service repair query failed (%s)\n",
+                wt_result_to_string(r));
+        return 1;
+    }
+    if (info.state == WT_SVC_INST_NOT_INSTALLED) {
+        fprintf(stderr, "wintune: service is not installed.\n");
+        return WT_EXIT_NOT_FOUND;
+    }
+
+    (void)wt_service_expected_binpath(expected, ARRAYSIZE(expected));
+    (void)wt_service_current_exe_path(exe, ARRAYSIZE(exe));
+    path_ok = (info.binary_path[0] != L'\0' &&
+               _wcsicmp(info.binary_path, expected) == 0);
+
+    if (opts != NULL && opts->json) {
+        printf("{\n");
+        printf("  \"command\": \"service repair\",\n");
+        printf("  \"installed\": true,\n");
+        printf("  \"state\": \"%s\",\n", wt_service_state_name(info.state));
+        printf("  \"binary_path\": \"%ls\",\n", info.binary_path);
+        printf("  \"expected_binary_path\": \"%ls\",\n", expected);
+        printf("  \"path_matches\": %s,\n", path_ok ? "true" : "false");
+        printf("  \"pipe_reachable\": %s,\n",
+               info.pipe_reachable ? "true" : "false");
+        printf("  \"current_exe\": \"%ls\",\n", exe);
+        printf("  \"will_update_path\": %s\n",
+               (!path_ok && fix) ? "true" : "false");
+        printf("}\n");
+    } else {
+        printf("WinTune service repair\n\n");
+        printf("  State:            %s\n", wt_service_state_name(info.state));
+        printf("  SCM binary path:  %ls\n", info.binary_path);
+        printf("  Expected path:    %ls\n", expected);
+        printf("  Path matches:     %s\n", path_ok ? "yes" : "no");
+        printf("  Pipe reachable:   %s\n", info.pipe_reachable ? "yes" : "no");
+        printf("  Current exe:      %ls\n", exe);
+    }
+
+    if (path_ok) {
+        if (opts == NULL || !opts->json) {
+            printf("\nNothing to fix for the service binary path.\n");
+        }
+        return WT_EXIT_OK;
+    }
+
+    if (!fix) {
+        if (opts == NULL || !opts->json) {
+            printf("\nPath mismatch. Re-run elevated (or with --yes) to update "
+                   "the SCM ImagePath:\n"
+                   "  wintune service repair --yes\n");
+        }
+        return WT_EXIT_OK;
+    }
+
+    r = wt_service_update_binpath();
+    if (r == WT_ERR_ACCESS_DENIED) {
+        wt_print_admin_required_message(stderr);
+        return WT_EXIT_ACCESS_DENIED;
+    }
+    if (r != WT_OK) {
+        fprintf(stderr, "wintune: could not update service binary path (%s)\n",
+                wt_result_to_string(r));
+        return 1;
+    }
+    if (opts == NULL || !opts->json) {
+        printf("\nUpdated SCM binary path to the current exe.\n");
+        printf("Restart if the service is running:\n"
+               "  wintune service stop && wintune service start\n");
+    }
+    return WT_EXIT_OK;
 }
 
 static int wt_service_cmd_start(void)
@@ -421,6 +591,7 @@ int wt_cmd_service(const WT_CliOptions *opts)
         fprintf(stderr,
                 "Usage:\n"
                 "  wintune service status\n"
+                "  wintune service repair [--yes] [--dry-run] [--json]\n"
                 "  wintune service install     (admin)\n"
                 "    [--auto-start]\n"
                 "    [--profile balanced|performance|light|on-demand]\n"
@@ -438,6 +609,9 @@ int wt_cmd_service(const WT_CliOptions *opts)
 
     if (wcscmp(opts->arg1, L"status") == 0) {
         return wt_service_cmd_status(opts);
+    }
+    if (wcscmp(opts->arg1, L"repair") == 0) {
+        return wt_service_cmd_repair(opts);
     }
     if (wcscmp(opts->arg1, L"install") == 0) {
         return wt_service_cmd_install(opts);

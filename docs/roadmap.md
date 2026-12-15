@@ -15,9 +15,9 @@ inventory, an exclusive-mode audio latency hint, and the Search indexer
 backlog, Defender real-time protection as a fact, and per-adapter network
 throughput including VPN and virtual switches, short-lived processes
 that exit during the sample, per-collector timing, PDH query reuse across scan samples, a counter catalog, and measured numbers in recommendation reasons (phases 54–74, done). Explain / apply / history / TUI /
-CLI automation through phase 124 are done. The rest is planned: service
-ops, boot depth, fleet packs, release automation, and the doc follow-ups
-in phases 154–157.
+CLI automation through phase 124 and local service ops through 132 are done.
+The rest is planned: boot depth, fleet packs, release automation, and the
+doc follow-ups in phases 154–157.
 The full list is [`milestones.md`](milestones.md).
 
 Initial version: **0.1.0**. Current release: **0.3.0**.
@@ -154,7 +154,14 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 122 | Atomic `--output` | Done |
 | 123 | `--log-file` line format docs | Done |
 | 124 | `wintune commands --json` | Done |
-| 125–132 | Local service operations | Planned |
+| 125 | Service status scan-cache age | Done |
+| 126 | Status: never self-applies | Done |
+| 127 | Policy cannot enable advisory apply | Done |
+| 128 | Pipe ACL mode on access denied | Done |
+| 129 | `service repair` | Done |
+| 130 | Update SCM path when exe moves | Done |
+| 131 | Uninstall leaves rollback | Done |
+| 132 | Local ProgramData service log | Done |
 | 133–140 | Boot analysis depth | Planned |
 | 141–148 | Fleet packs, still local | Planned |
 | 149–153 | Release and WinGet automation | Planned |
