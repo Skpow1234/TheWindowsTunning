@@ -499,6 +499,10 @@ static void wt_json_emit_boot_object(WT_JsonWriter *w, const WT_BootReport *boot
     wt_json_uint64(w, boot->history.avg_cold_ms);
     wt_json_key(w, "avg_warm_ms");
     wt_json_uint64(w, boot->history.avg_warm_ms);
+    wt_json_key(w, "median_cold_ms");
+    wt_json_uint64(w, boot->history.median_cold_ms);
+    wt_json_key(w, "median_warm_ms");
+    wt_json_uint64(w, boot->history.median_warm_ms);
     wt_json_key(w, "cold_count");
     wt_json_uint64(w, boot->history.cold_count);
     wt_json_key(w, "warm_count");
@@ -553,6 +557,7 @@ static void wt_json_emit_boot_object(WT_JsonWriter *w, const WT_BootReport *boot
         c->start_offset_ms > 0 ? wt_json_uint64(w, c->start_offset_ms)
                                : wt_json_null(w);
         wt_json_key(w, "disk_heavy");   wt_json_bool(w, c->is_disk_heavy);
+        wt_json_key(w, "unsigned_driver"); wt_json_bool(w, c->unsigned_driver);
         wt_json_key(w, "service_matched"); wt_json_bool(w, c->service_matched);
         if (c->service_matched) {
             wt_json_key(w, "service_name"); wt_json_wstring(w, c->service_name);

@@ -3,9 +3,11 @@
 #include "common/error.h"
 #include "common/log.h"
 #include "platform/paths.h"
+#include "system/file_identity.h"
 #include "system/services.h"
 
 #include <winevt.h>
+#include <winsvc.h>
 #include <strsafe.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -351,12 +353,42 @@ static void wt_boot_fill_history_entry(const wchar_t *xml,
                                     kernel_present);
 }
 
+static int wt_boot_ul_cmp(const void *a, const void *b)
+{
+    unsigned long ua = *(const unsigned long *)a;
+    unsigned long ub = *(const unsigned long *)b;
+    if (ua < ub) {
+        return -1;
+    }
+    if (ua > ub) {
+        return 1;
+    }
+    return 0;
+}
+
+static unsigned long wt_boot_median_ms(unsigned long *vals, size_t n)
+{
+    if (vals == NULL || n == 0) {
+        return 0;
+    }
+    qsort(vals, n, sizeof(unsigned long), wt_boot_ul_cmp);
+    if ((n % 2u) == 1u) {
+        return vals[n / 2u];
+    }
+    return (vals[n / 2u - 1u] / 2u) + (vals[n / 2u] / 2u) +
+           (((vals[n / 2u - 1u] % 2u) + (vals[n / 2u] % 2u)) / 2u);
+}
+
 static void wt_boot_finalize_history(WT_BootReport *report)
 {
     WT_BootHistory *h = &report->history;
     unsigned long long sum = 0;
     unsigned long long sum_cold = 0;
     unsigned long long sum_warm = 0;
+    unsigned long cold_vals[WT_MAX_BOOT_HISTORY];
+    unsigned long warm_vals[WT_MAX_BOOT_HISTORY];
+    size_t cold_n = 0;
+    size_t warm_n = 0;
 
     h->cold_count = 0;
     h->warm_count = 0;
@@ -366,6 +398,8 @@ static void wt_boot_finalize_history(WT_BootReport *report)
     h->avg_duration_ms = 0;
     h->avg_cold_ms = 0;
     h->avg_warm_ms = 0;
+    h->median_cold_ms = 0;
+    h->median_warm_ms = 0;
 
     for (size_t i = 0; i < h->count; ++i) {
         const WT_BootHistoryEntry *e = &h->entries[i];
@@ -379,9 +413,15 @@ static void wt_boot_finalize_history(WT_BootReport *report)
         if (e->kind == WT_BOOT_KIND_COLD) {
             h->cold_count++;
             sum_cold += e->boot_duration_ms;
+            if (cold_n < WT_MAX_BOOT_HISTORY) {
+                cold_vals[cold_n++] = e->boot_duration_ms;
+            }
         } else if (e->kind == WT_BOOT_KIND_WARM) {
             h->warm_count++;
             sum_warm += e->boot_duration_ms;
+            if (warm_n < WT_MAX_BOOT_HISTORY) {
+                warm_vals[warm_n++] = e->boot_duration_ms;
+            }
         } else {
             h->unknown_count++;
         }
@@ -392,9 +432,11 @@ static void wt_boot_finalize_history(WT_BootReport *report)
     }
     if (h->cold_count > 0) {
         h->avg_cold_ms = (unsigned long)(sum_cold / h->cold_count);
+        h->median_cold_ms = wt_boot_median_ms(cold_vals, cold_n);
     }
     if (h->warm_count > 0) {
         h->avg_warm_ms = (unsigned long)(sum_warm / h->warm_count);
+        h->median_warm_ms = wt_boot_median_ms(warm_vals, warm_n);
     }
 
     if (h->count > 0) {
@@ -568,10 +610,132 @@ void wt_boot_correlate_services(WT_BootReport *report)
             c->service_pid = svc->pid;
             StringCchCopyA(c->service_state, sizeof(c->service_state),
                            wt_service_state_name(svc->state));
+            if (c->kind == WT_BOOT_COMP_DRIVER &&
+                svc->identity.signature == WT_SIG_UNSIGNED) {
+                c->unsigned_driver = 1;
+            }
             break;
         }
     }
     free(svcs);
+}
+
+/* Phase 135: match Diagnostic-Performance driver names against SCM drivers
+ * and mark unsigned images. Read-only — never remove or disable drivers. */
+static void wt_boot_mark_unsigned_drivers(WT_BootReport *report)
+{
+    SC_HANDLE scm = NULL;
+    BYTE *buf = NULL;
+    DWORD bytes_needed = 0;
+    DWORD returned = 0;
+    DWORD resume = 0;
+    ENUM_SERVICE_STATUS_PROCESSW *list = NULL;
+    size_t i;
+    DWORD d;
+
+    if (report == NULL || report->component_count == 0) {
+        return;
+    }
+
+    scm = OpenSCManagerW(NULL, NULL, SC_MANAGER_ENUMERATE_SERVICE);
+    if (scm == NULL) {
+        return;
+    }
+
+    EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_DRIVER,
+                          SERVICE_STATE_ALL, NULL, 0, &bytes_needed, &returned,
+                          &resume, NULL);
+    if (bytes_needed == 0) {
+        CloseServiceHandle(scm);
+        return;
+    }
+
+    buf = (BYTE *)malloc(bytes_needed);
+    if (buf == NULL) {
+        CloseServiceHandle(scm);
+        return;
+    }
+    resume = 0;
+    if (!EnumServicesStatusExW(scm, SC_ENUM_PROCESS_INFO, SERVICE_DRIVER,
+                               SERVICE_STATE_ALL, buf, bytes_needed,
+                               &bytes_needed, &returned, &resume, NULL)) {
+        free(buf);
+        CloseServiceHandle(scm);
+        return;
+    }
+    list = (ENUM_SERVICE_STATUS_PROCESSW *)buf;
+
+    for (i = 0; i < report->component_count; ++i) {
+        WT_BootComponent *c = &report->components[i];
+        if (c->kind != WT_BOOT_COMP_DRIVER || c->unsigned_driver) {
+            continue;
+        }
+        for (d = 0; d < returned; ++d) {
+            const ENUM_SERVICE_STATUS_PROCESSW *drv = &list[d];
+            int match = 0;
+            wchar_t image[MAX_PATH];
+            WT_FileIdentity id;
+
+            if (drv->lpDisplayName != NULL &&
+                _wcsicmp(c->name, drv->lpDisplayName) == 0) {
+                match = 1;
+            } else if (drv->lpServiceName != NULL &&
+                       _wcsicmp(c->name, drv->lpServiceName) == 0) {
+                match = 1;
+            } else if (wcslen(c->name) >= 5 &&
+                       ((drv->lpDisplayName != NULL &&
+                         wt_boot_wcs_contains_i(drv->lpDisplayName, c->name)) ||
+                        (drv->lpServiceName != NULL &&
+                         wt_boot_wcs_contains_i(c->name, drv->lpServiceName)))) {
+                match = 1;
+            }
+            if (!match || drv->lpServiceName == NULL) {
+                continue;
+            }
+
+            if (!c->service_matched) {
+                c->service_matched = 1;
+                StringCchCopyW(c->service_name, ARRAYSIZE(c->service_name),
+                               drv->lpServiceName);
+                c->service_pid = drv->ServiceStatusProcess.dwProcessId;
+            }
+
+            image[0] = L'\0';
+            {
+                SC_HANDLE svc =
+                    OpenServiceW(scm, drv->lpServiceName, SERVICE_QUERY_CONFIG);
+                if (svc != NULL) {
+                    DWORD need = 0;
+                    QueryServiceConfigW(svc, NULL, 0, &need);
+                    if (need > 0) {
+                        QUERY_SERVICE_CONFIGW *cfg =
+                            (QUERY_SERVICE_CONFIGW *)malloc(need);
+                        if (cfg != NULL) {
+                            if (QueryServiceConfigW(svc, cfg, need, &need) &&
+                                cfg->lpBinaryPathName != NULL) {
+                                StringCchCopyW(image, ARRAYSIZE(image),
+                                               cfg->lpBinaryPathName);
+                            }
+                            free(cfg);
+                        }
+                    }
+                    CloseServiceHandle(svc);
+                }
+            }
+            if (image[0] == L'\0') {
+                break;
+            }
+            ZeroMemory(&id, sizeof(id));
+            if (wt_identity_from_command(image, &id) == WT_OK &&
+                id.signature == WT_SIG_UNSIGNED) {
+                c->unsigned_driver = 1;
+            }
+            break;
+        }
+    }
+
+    free(buf);
+    CloseServiceHandle(scm);
 }
 
 static WT_Result wt_boot_render_event_xml(EVT_HANDLE event, wchar_t **out_xml)
@@ -747,8 +911,10 @@ WT_Result wt_collect_boot_from_event_log(WT_BootReport *report)
     if (boot_start_100ns == 0 && report->boot_start_utc[0] != '\0') {
         (void)wt_boot_parse_boot_start(report->boot_start_utc, &boot_start_100ns);
     }
-    wt_boot_sort_waterfall(report);
     wt_boot_correlate_services(report);
+    wt_boot_mark_unsigned_drivers(report);
+    /* Phase 134: sort by duration after correlation so marks stay attached. */
+    wt_boot_sort_waterfall(report);
 
     if (report->is_degraded && report->degradation_summary[0] == L'\0') {
         StringCchCopyW(report->degradation_summary,

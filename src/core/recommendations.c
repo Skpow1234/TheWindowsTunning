@@ -1237,46 +1237,49 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
     int sustained_slow = 0;
     int conf = 70;
 
-    /* Phase 32: avoid single-boot noise. Prefer a pattern across history. */
+    /* Phase 32/138: avoid single-boot noise; confidence tracks history.count. */
     if (h->count >= 2 && h->slow_count >= 2) {
         sustained_slow = 1;
-        conf = 88;
+        conf = (h->count >= 4) ? 90 : 85;
     } else if (h->count >= 3 && h->avg_duration_ms >= WT_BOOT_SLOW_MS) {
         sustained_slow = 1;
         conf = 82;
     } else if (h->count >= 2 && b->boot_duration_ms >= WT_BOOT_SLOW_MS &&
                h->avg_duration_ms >= WT_BOOT_SLOW_MS) {
         sustained_slow = 1;
-        conf = 78;
+        conf = 75;
     }
 
     if (sustained_slow) {
-        WT_Recommendation *r = wt_rec_add(out);
-        if (r != NULL) {
-            wt_str_set(r->id, sizeof(r->id), "WT-BOOT-001");
-            wt_str_set(r->title, sizeof(r->title),
-                       "Recent boots are slower than expected");
-            snprintf(r->reason, sizeof(r->reason),
-                     "Across %zu recent boots, average duration is %lu ms "
-                     "(%.1f s); %u of %zu were above 60 s. Last boot was "
-                     "%s (%.1f s). Sustained slow boots often indicate "
-                     "startup apps, drivers, or disk contention — not a "
-                     "one-off spike.",
-                     h->count, h->avg_duration_ms,
-                     h->avg_duration_ms / 1000.0, h->slow_count, h->count,
-                     wt_boot_kind_name(b->last_boot_kind),
-                     b->boot_duration_ms / 1000.0);
-            wt_str_set(r->action, sizeof(r->action),
-                       "Run 'wintune boot analyze' and review startup apps.");
-            r->severity = (h->avg_duration_ms >= 120000u ||
-                           b->boot_duration_ms >= 120000u)
-                              ? WT_SEVERITY_MEDIUM
-                              : WT_SEVERITY_LOW;
-            r->risk = WT_RISK_NONE;
-            r->confidence_percent =
-                wt_confidence_compute(rep, WT_CONF_BOOT, conf);
-            wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
-                                r->confidence_basis, sizeof(r->confidence_basis));
+        int boot_conf = wt_confidence_compute(rep, WT_CONF_BOOT, conf);
+        if (wt_confidence_should_emit(rep, WT_CONF_BOOT, boot_conf)) {
+            WT_Recommendation *r = wt_rec_add(out);
+            if (r != NULL) {
+                wt_str_set(r->id, sizeof(r->id), "WT-BOOT-001");
+                wt_str_set(r->title, sizeof(r->title),
+                           "Recent boots are slower than expected");
+                snprintf(r->reason, sizeof(r->reason),
+                         "Across %zu recent boots, average duration is %lu ms "
+                         "(%.1f s); %u of %zu were above 60 s. Last boot was "
+                         "%s (%.1f s). Sustained slow boots often indicate "
+                         "startup apps, drivers, or disk contention — not a "
+                         "one-off spike.",
+                         h->count, h->avg_duration_ms,
+                         h->avg_duration_ms / 1000.0, h->slow_count, h->count,
+                         wt_boot_kind_name(b->last_boot_kind),
+                         b->boot_duration_ms / 1000.0);
+                wt_str_set(r->action, sizeof(r->action),
+                           "Run 'wintune boot analyze' and review startup apps.");
+                r->severity = (h->avg_duration_ms >= 120000u ||
+                               b->boot_duration_ms >= 120000u)
+                                  ? WT_SEVERITY_MEDIUM
+                                  : WT_SEVERITY_LOW;
+                r->risk = WT_RISK_NONE;
+                r->confidence_percent = boot_conf;
+                wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
+                                    r->confidence_basis,
+                                    sizeof(r->confidence_basis));
+            }
         }
     }
 
@@ -1317,6 +1320,54 @@ static void wt_check_boot(const WT_ScanReport *rep, WT_RecommendationList *out)
                 wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
                                     r->confidence_basis,
                                     sizeof(r->confidence_basis));
+            }
+        }
+    }
+
+    /* Phase 135: calm unsigned-driver finding (never remove/disable). */
+    {
+        size_t unsigned_n = 0;
+        size_t first = (size_t)-1;
+        for (size_t i = 0; i < b->component_count; ++i) {
+            if (b->components[i].unsigned_driver) {
+                if (first == (size_t)-1) {
+                    first = i;
+                }
+                unsigned_n++;
+            }
+        }
+        if (unsigned_n > 0 && first != (size_t)-1) {
+            int uconf = wt_confidence_compute(rep, WT_CONF_BOOT, 70);
+            if (wt_confidence_should_emit(rep, WT_CONF_BOOT, uconf)) {
+                WT_Recommendation *r = wt_rec_add(out);
+                if (r != NULL) {
+                    const WT_BootComponent *c = &b->components[first];
+                    wt_str_set(r->id, sizeof(r->id), "WT-BOOT-003");
+                    wt_str_set(r->title, sizeof(r->title),
+                               "Unsigned boot driver(s) in the start waterfall");
+                    if (unsigned_n == 1) {
+                        snprintf(r->reason, sizeof(r->reason),
+                                 "Boot component '%ls' matched an unsigned "
+                                 "driver image. This is a provenance note only "
+                                 "— WinTune does not remove or disable drivers.",
+                                 c->name);
+                    } else {
+                        snprintf(r->reason, sizeof(r->reason),
+                                 "%zu unsigned drivers appear in the boot "
+                                 "waterfall (first: '%ls'). Review calmly; "
+                                 "unsigned alone is not malware and WinTune "
+                                 "will not remove them.",
+                                 unsigned_n, c->name);
+                    }
+                    wt_str_set(r->action, sizeof(r->action),
+                               "wintune boot analyze (read-only review)");
+                    r->severity = WT_SEVERITY_LOW;
+                    r->risk = WT_RISK_NONE;
+                    r->confidence_percent = uconf;
+                    wt_confidence_basis(rep, WT_CONF_BOOT, r->confidence_percent,
+                                        r->confidence_basis,
+                                        sizeof(r->confidence_basis));
+                }
             }
         }
     }

@@ -34,6 +34,8 @@ typedef struct WT_BootComponent {
     wchar_t service_name[64];
     unsigned long service_pid;
     char service_state[24];
+    /* Phase 135: unsigned kernel/boot driver (read-only finding). */
+    int unsigned_driver;
 } WT_BootComponent;
 
 #define WT_MAX_BOOT_COMPONENTS 64
@@ -57,6 +59,8 @@ typedef struct WT_BootHistory {
     unsigned long avg_duration_ms;
     unsigned long avg_cold_ms;
     unsigned long avg_warm_ms;
+    unsigned long median_cold_ms; /* Phase 133 */
+    unsigned long median_warm_ms;
     unsigned int cold_count;
     unsigned int warm_count;
     unsigned int unknown_count;

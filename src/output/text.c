@@ -468,15 +468,39 @@ void wt_print_scan_report_text_to(FILE *out, const WT_ScanReport *report,
             fprintf(out, " (degradation detected)");
         }
         fprintf(out, "\n");
+        /* Phase 136: separate kernel/main path from login (post-boot). */
+        if (report->boot.main_path_ms > 0 || report->boot.kernel_init_ms > 0 ||
+            report->boot.post_boot_ms > 0) {
+            wchar_t kernel_line[32] = L"—";
+            wchar_t login_line[32] = L"—";
+            unsigned long kernel_ms = report->boot.main_path_ms > 0
+                                          ? report->boot.main_path_ms
+                                          : report->boot.kernel_init_ms;
+            if (kernel_ms > 0) {
+                wt_format_duration_ms(kernel_ms, kernel_line, 32);
+            }
+            if (report->boot.post_boot_ms > 0) {
+                wt_format_duration_ms(report->boot.post_boot_ms, login_line, 32);
+            }
+            fwprintf(out, L"  Kernel/main path: %ls  |  Login (post-boot): %ls\n",
+                     kernel_line, login_line);
+        }
         if (report->boot.history.count > 1) {
             fprintf(out,
                     "  History: %zu boots, avg %.1f s, %u slow, "
-                    "%u cold / %u warm\n",
+                    "%u cold / %u warm",
                     report->boot.history.count,
                     report->boot.history.avg_duration_ms / 1000.0,
                     report->boot.history.slow_count,
                     report->boot.history.cold_count,
                     report->boot.history.warm_count);
+            if (report->boot.history.cold_count > 0 ||
+                report->boot.history.warm_count > 0) {
+                fprintf(out, " (median cold %.1f s / warm %.1f s)",
+                        report->boot.history.median_cold_ms / 1000.0,
+                        report->boot.history.median_warm_ms / 1000.0);
+            }
+            fprintf(out, "\n");
         }
         if (report->boot.component_count > 0) {
             fprintf(out,
@@ -484,6 +508,13 @@ void wt_print_scan_report_text_to(FILE *out, const WT_ScanReport *report,
                     report->boot.component_count);
         }
         fprintf(out, "\n");
+    } else if (report->boot_result == WT_ERR_ACCESS_DENIED) {
+        /* Phase 140: Diagnostic-Performance elevation hint. */
+        fprintf(out,
+                "Boot metrics: access denied (Diagnostic-Performance log).\n"
+                "  Retry elevated: wintune boot analyze\n"
+                "  Or install the local service, then:\n"
+                "    wintune scan --via-service\n\n");
     }
 
     if (report->updates_ok && report->updates.reboot_required) {

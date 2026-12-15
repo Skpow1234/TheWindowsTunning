@@ -23,6 +23,11 @@ typedef struct WT_TrayStatusSummary {
     wchar_t source_path[MAX_PATH];
     wchar_t source_label[64];
 
+    /* Phase 137 — boot arm / disarm state (tooltip + status window) */
+    int boot_arm_ok;
+    int boot_arm_state; /* WT_BootArmState */
+    wchar_t boot_arm_label[48];
+
     /* Phase 42 — last Quick scan (in-process, read-only) */
     int quick_scan_ok;
     wchar_t quick_scan_time[32];

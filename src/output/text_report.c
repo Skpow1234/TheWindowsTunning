@@ -418,13 +418,42 @@ void wt_print_performance_report_text(FILE *out,
             fputs(" (degradation detected)", out);
         }
         fputc('\n', out);
+        if (report->boot.main_path_ms > 0 || report->boot.kernel_init_ms > 0 ||
+            report->boot.post_boot_ms > 0) {
+            wchar_t kernel_line[32] = L"—";
+            wchar_t login_line[32] = L"—";
+            unsigned long kernel_ms = report->boot.main_path_ms > 0
+                                          ? report->boot.main_path_ms
+                                          : report->boot.kernel_init_ms;
+            if (kernel_ms > 0) {
+                wt_format_duration_ms(kernel_ms, kernel_line, 32);
+            }
+            if (report->boot.post_boot_ms > 0) {
+                wt_format_duration_ms(report->boot.post_boot_ms, login_line, 32);
+            }
+            fwprintf(out,
+                     L"  Kernel/main path: %ls  |  Login (post-boot): %ls\n",
+                     kernel_line, login_line);
+        }
         if (report->boot.history.count > 1) {
             fprintf(out,
-                    "  Boot history: %zu samples, avg %.1f s (%u slow)\n",
+                    "  Boot history: %zu samples, avg %.1f s (%u slow)",
                     report->boot.history.count,
                     report->boot.history.avg_duration_ms / 1000.0,
                     report->boot.history.slow_count);
+            if (report->boot.history.cold_count > 0 ||
+                report->boot.history.warm_count > 0) {
+                fprintf(out, "; median cold %.1f s / warm %.1f s",
+                        report->boot.history.median_cold_ms / 1000.0,
+                        report->boot.history.median_warm_ms / 1000.0);
+            }
+            fputc('\n', out);
         }
+    } else if (report->boot_result == WT_ERR_ACCESS_DENIED) {
+        fputs("  Boot metrics: access denied (Diagnostic-Performance).\n"
+              "  Retry elevated: wintune boot analyze\n"
+              "  Or: wintune scan --via-service (after service install)\n",
+              out);
     }
 
     wt_report_bottlenecks(out, report, recs);

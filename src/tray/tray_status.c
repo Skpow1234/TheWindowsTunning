@@ -7,6 +7,7 @@
 #include "metrics/memory.h"
 #include "platform/paths.h"
 #include "platform/service_client.h"
+#include "system/boot.h"
 #include "system/os_info.h"
 #include "system/power.h"
 
@@ -266,6 +267,38 @@ void wt_tray_status_refresh(WT_TrayStatusSummary *summary)
     wt_tray_status_fill_identity(summary);
     wt_tray_status_fill_live(summary);
 
+    /* Phase 137: boot arm / status / disarm for tooltip. */
+    {
+        WT_BootArmStatus arm;
+        ZeroMemory(&arm, sizeof(arm));
+        if (wt_boot_arm_status(&arm) == WT_OK) {
+            summary->boot_arm_ok = 1;
+            summary->boot_arm_state = (int)arm.state;
+            switch (arm.state) {
+            case WT_BOOT_ARM_PENDING_REBOOT:
+                StringCchCopyW(summary->boot_arm_label,
+                               ARRAYSIZE(summary->boot_arm_label),
+                               L"armed (reboot)");
+                break;
+            case WT_BOOT_ARM_CAPTURING:
+                StringCchCopyW(summary->boot_arm_label,
+                               ARRAYSIZE(summary->boot_arm_label),
+                               L"capturing");
+                break;
+            case WT_BOOT_ARM_READY:
+                StringCchCopyW(summary->boot_arm_label,
+                               ARRAYSIZE(summary->boot_arm_label),
+                               L"ready to analyze");
+                break;
+            case WT_BOOT_ARM_IDLE:
+            default:
+                StringCchCopyW(summary->boot_arm_label,
+                               ARRAYSIZE(summary->boot_arm_label), L"idle");
+                break;
+            }
+        }
+    }
+
     if (keep_quick) {
         summary->quick_scan_ok = 1;
         StringCchCopyW(summary->quick_scan_time,
@@ -412,7 +445,11 @@ void wt_tray_status_format_tip(const WT_TrayStatusSummary *s, wchar_t *out,
         StringCchPrintfW(mem, ARRAYSIZE(mem), L"%.0f%%", s->memory_percent);
     }
 
-    if (s->quick_scan_ok && s->rec_count > 0) {
+    if (s->boot_arm_ok && s->boot_arm_state != WT_BOOT_ARM_IDLE &&
+        s->boot_arm_label[0] != L'\0') {
+        StringCchPrintfW(out, out_count, L"WinTune  CPU %s  RAM %s  boot %s",
+                         cpu, mem, s->boot_arm_label);
+    } else if (s->quick_scan_ok && s->rec_count > 0) {
         StringCchPrintfW(out, out_count, L"WinTune  CPU %s  RAM %s  %zu tip(s)",
                          cpu, mem, s->rec_count);
     } else if (s->power_plan[0] != L'\0') {
@@ -461,6 +498,16 @@ static void wt_tray_status_format_text(const WT_TrayStatusSummary *s,
     const wchar_t *live =
         s->live_sample ? L"Live sample included"
                        : L"Cache / identity only (live sample unavailable)";
+    wchar_t boot_line[96] = L"Boot arm: (unavailable)";
+    if (s->boot_arm_ok) {
+        StringCchPrintfW(boot_line, ARRAYSIZE(boot_line),
+                         L"Boot arm: %s%s",
+                         s->boot_arm_label[0] ? s->boot_arm_label : L"idle",
+                         (s->boot_arm_state == WT_BOOT_ARM_PENDING_REBOOT ||
+                          s->boot_arm_state == WT_BOOT_ARM_CAPTURING)
+                             ? L" — disarm: wintune boot disarm"
+                             : L"");
+    }
 
     wchar_t quick_block[900] = L"";
     if (s->quick_scan_ok) {
@@ -501,6 +548,7 @@ static void wt_tray_status_format_text(const WT_TrayStatusSummary *s,
         L"%s\r\n"
         L"%s\r\n"
         L"%s\r\n"
+        L"%s\r\n"
         L"Host: %s\r\n"
         L"OS: %s\r\n\r\n"
         L"Source: %s\r\n"
@@ -508,7 +556,7 @@ static void wt_tray_status_format_text(const WT_TrayStatusSummary *s,
         L"--- Mini-doctor ---\r\n"
         L"%s\r\n"
         L"Tray never mutates the system. Use CLI apply with confirmation.",
-        svc, cpu_line, mem_line, disk_line, power_line,
+        svc, cpu_line, mem_line, disk_line, power_line, boot_line,
         s->hostname[0] ? s->hostname : L"(unknown)",
         s->os_line[0] ? s->os_line : L"(unknown)", s->source_label, live,
         quick_block);

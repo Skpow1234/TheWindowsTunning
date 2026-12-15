@@ -162,7 +162,7 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 130 | Update SCM path when exe moves | Done |
 | 131 | Uninstall leaves rollback | Done |
 | 132 | Local ProgramData service log | Done |
-| 133–140 | Boot analysis depth | Planned |
+| 133–140 | Boot analysis depth | Done |
 | 141–148 | Fleet packs, still local | Planned |
 | 149–153 | Release and WinGet automation | Planned |
 | 154 | Azure Trusted Signing (OIDC) | Planned |

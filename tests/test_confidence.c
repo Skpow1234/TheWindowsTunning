@@ -87,6 +87,24 @@ int main(void)
     expect_true(strstr(basis, "low: access denied") != NULL,
                 "basis explains access denied");
 
+    /* Phase 138: boot history count drives confidence. */
+    {
+        int conf1;
+        int conf4;
+        wt_scan_report_init(&rep);
+        rep.boot_ok = 1;
+        rep.boot.history.count = 1;
+        conf1 = wt_confidence_compute(&rep, WT_CONF_BOOT, 80);
+        rep.boot.history.count = 4;
+        conf4 = wt_confidence_compute(&rep, WT_CONF_BOOT, 80);
+        expect_true(conf4 > conf1, "more boot history raises confidence");
+        expect_true(wt_confidence_should_emit(&rep, WT_CONF_BOOT, conf4),
+                    "emit WT-BOOT with multi-history confidence");
+        wt_confidence_basis(&rep, WT_CONF_BOOT, conf4, basis, sizeof(basis));
+        expect_true(strstr(basis, "boot history") != NULL,
+                    "basis names boot history samples");
+    }
+
     if (g_failed) {
         fputs("confidence tests failed\n", stderr);
         return 1;

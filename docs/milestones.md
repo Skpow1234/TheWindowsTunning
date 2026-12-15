@@ -733,51 +733,59 @@ Uninstall message documents LOCALAPPDATA rollback/history left in place.
 
 ### Phase 133 — Cold and warm medians
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Print cold versus warm medians in `boot analyze`.
+`WT_BootHistory.median_cold_ms` / `median_warm_ms` from Event 100 history; text + JSON.
 
 ### Phase 134 — Waterfall sort
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Sort the driver and service waterfall by duration.
+`wt_boot_sort_waterfall` runs after correlation; analyze prints “by duration”.
 
 ### Phase 135 — Unsigned boot drivers
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Mark unsigned boot drivers as a read-only finding. Do not remove them.
+`unsigned_driver` on waterfall rows; advisory `WT-BOOT-003` (never removes drivers).
 
 ### Phase 136 — Login versus boot
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Separate login delay from firmware and kernel time in the doctor summary.
+Scan/doctor text: Kernel/main path vs Login (post-boot).
 
 ### Phase 137 — Boot state in the tray
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Show boot arm, status, and disarm state in the tray tooltip.
+`wt_boot_arm_status` fills tip + status window (armed / capturing / ready / idle).
 
 ### Phase 138 — Boot confidence
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Use boot history count as the confidence input for `WT-BOOT-001`.
+`wt_confidence_compute(WT_CONF_BOOT)` weights `history.count`; emit gated by `should_emit`.
 
 ### Phase 139 — Trace session cleanup
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Guarantee `boot trace` never leaves a session running after an error.
+Stop leftover `WinTuneLogin` before start; `goto cleanup` always stops if started.
 
 ### Phase 140 — Elevation hint
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Tell the user when the Diagnostic log needs elevation, with the exact command.
+Scan/doctor text when `boot_result == ACCESS_DENIED`: `wintune boot analyze` / `--via-service`.
 
 ---
 

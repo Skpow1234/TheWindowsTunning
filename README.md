@@ -480,7 +480,8 @@ end-user release polish.
 | 82–114 | Explain, apply, history, TUI polish | Done |
 | 115–124 | TUI read-only contract, CLI/JSON automation | Done |
 | 125–132 | Local service ops (cache age, repair, log) | Done |
-| 133–157 | Boot, fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
+| 133–140 | Boot analysis depth (medians, unsigned drivers, tray arm, confidence, trace cleanup) | Done |
+| 141–157 | Fleet, release, signing, winget publish, schema 1 retirement, opt-in update check | Planned |
 
 Unknown commands print a clear notice and exit non-zero (usage).
 

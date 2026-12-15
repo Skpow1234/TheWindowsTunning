@@ -56,9 +56,44 @@ static WT_Result wt_paths_traces_dir(wchar_t *out, size_t count)
     return WT_OK;
 }
 
+/* Phase 139: best-effort stop of a leftover WinTuneLogin session. */
+static void wt_boot_trace_stop_leftover(void)
+{
+    size_t logger_chars = wcslen(WT_BOOT_TRACE_LOGGER) + 1;
+    ULONG buffer_size =
+        (ULONG)(sizeof(EVENT_TRACE_PROPERTIES) + logger_chars * sizeof(wchar_t));
+    EVENT_TRACE_PROPERTIES *prop =
+        (EVENT_TRACE_PROPERTIES *)calloc(1, buffer_size);
+    if (prop == NULL) {
+        return;
+    }
+    prop->Wnode.BufferSize = buffer_size;
+    prop->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
+    prop->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
+    wcscpy_s((wchar_t *)((BYTE *)prop + prop->LoggerNameOffset), logger_chars,
+             WT_BOOT_TRACE_LOGGER);
+    (void)ControlTraceW(0, WT_BOOT_TRACE_LOGGER, prop, EVENT_TRACE_CONTROL_STOP);
+    free(prop);
+}
+
 WT_Result wt_boot_trace_login(unsigned duration_ms, wchar_t *etl_path,
                               size_t etl_path_count)
 {
+    WT_Result result = WT_OK;
+    int started = 0;
+    TRACEHANDLE session = 0;
+    EVENT_TRACE_PROPERTIES *prop = NULL;
+    const wchar_t *logger_name = WT_BOOT_TRACE_LOGGER;
+    size_t logger_chars;
+    size_t file_chars;
+    ULONG buffer_size;
+    ULONG start_rc;
+    ULONG stop_rc;
+    wchar_t traces_dir[MAX_PATH];
+    wchar_t log_file[MAX_PATH];
+    char ts[32];
+    WT_Result pr;
+
     if (etl_path == NULL || etl_path_count == 0) {
         return WT_ERR_INVALID_ARGUMENT;
     }
@@ -66,8 +101,7 @@ WT_Result wt_boot_trace_login(unsigned duration_ms, wchar_t *etl_path,
         duration_ms = WT_BOOT_TRACE_DEFAULT_MS;
     }
 
-    wchar_t traces_dir[MAX_PATH];
-    WT_Result pr = wt_paths_traces_dir(traces_dir, ARRAYSIZE(traces_dir));
+    pr = wt_paths_traces_dir(traces_dir, ARRAYSIZE(traces_dir));
     if (pr != WT_OK) {
         return pr;
     }
@@ -75,12 +109,10 @@ WT_Result wt_boot_trace_login(unsigned duration_ms, wchar_t *etl_path,
         return WT_ERR_WIN32;
     }
 
-    char ts[32];
     if (wt_now_iso8601_utc(ts, sizeof(ts)) != WT_OK) {
         ts[0] = '\0';
     }
 
-    wchar_t log_file[MAX_PATH];
     if (ts[0] != '\0') {
         if (FAILED(StringCchPrintfW(log_file, ARRAYSIZE(log_file),
                                   L"%s\\login-%hs.etl", traces_dir, ts))) {
@@ -98,15 +130,16 @@ WT_Result wt_boot_trace_login(unsigned duration_ms, wchar_t *etl_path,
         }
     }
 
-    const wchar_t *logger_name = WT_BOOT_TRACE_LOGGER;
-    size_t logger_chars = wcslen(logger_name) + 1;
-    size_t file_chars = wcslen(log_file) + 1;
-    ULONG buffer_size = (ULONG)(sizeof(EVENT_TRACE_PROPERTIES) +
-                                logger_chars * sizeof(wchar_t) +
-                                file_chars * sizeof(wchar_t));
+    /* Clear a prior crashed session so StartTrace cannot leave orphans. */
+    wt_boot_trace_stop_leftover();
 
-    EVENT_TRACE_PROPERTIES *prop =
-        (EVENT_TRACE_PROPERTIES *)calloc(1, buffer_size);
+    logger_chars = wcslen(logger_name) + 1;
+    file_chars = wcslen(log_file) + 1;
+    buffer_size = (ULONG)(sizeof(EVENT_TRACE_PROPERTIES) +
+                          logger_chars * sizeof(wchar_t) +
+                          file_chars * sizeof(wchar_t));
+
+    prop = (EVENT_TRACE_PROPERTIES *)calloc(1, buffer_size);
     if (prop == NULL) {
         return WT_ERR_OUT_OF_MEMORY;
     }
@@ -119,53 +152,74 @@ WT_Result wt_boot_trace_login(unsigned duration_ms, wchar_t *etl_path,
     prop->LogFileNameOffset =
         (ULONG)(sizeof(EVENT_TRACE_PROPERTIES) + logger_chars * sizeof(wchar_t));
 
-    wchar_t *name_slot =
-        (wchar_t *)((BYTE *)prop + prop->LoggerNameOffset);
-    wcscpy_s(name_slot, logger_chars, logger_name);
+    wcscpy_s((wchar_t *)((BYTE *)prop + prop->LoggerNameOffset), logger_chars,
+             logger_name);
+    wcscpy_s((wchar_t *)((BYTE *)prop + prop->LogFileNameOffset), file_chars,
+             log_file);
 
-    wchar_t *file_slot =
-        (wchar_t *)((BYTE *)prop + prop->LogFileNameOffset);
-    wcscpy_s(file_slot, file_chars, log_file);
-
-    TRACEHANDLE session = 0;
-    ULONG start_rc = StartTraceW(&session, logger_name, prop);
+    start_rc = StartTraceW(&session, logger_name, prop);
+    if (start_rc == ERROR_ALREADY_EXISTS) {
+        wt_boot_trace_stop_leftover();
+        ZeroMemory(prop, buffer_size);
+        prop->Wnode.BufferSize = buffer_size;
+        prop->Wnode.Flags = WNODE_FLAG_TRACED_GUID;
+        prop->LogFileMode = EVENT_TRACE_FILE_MODE_SEQUENTIAL;
+        prop->MaximumFileSize = 64;
+        prop->LoggerNameOffset = sizeof(EVENT_TRACE_PROPERTIES);
+        prop->LogFileNameOffset =
+            (ULONG)(sizeof(EVENT_TRACE_PROPERTIES) +
+                    logger_chars * sizeof(wchar_t));
+        wcscpy_s((wchar_t *)((BYTE *)prop + prop->LoggerNameOffset),
+                 logger_chars, logger_name);
+        wcscpy_s((wchar_t *)((BYTE *)prop + prop->LogFileNameOffset),
+                 file_chars, log_file);
+        start_rc = StartTraceW(&session, logger_name, prop);
+    }
     if (start_rc != ERROR_SUCCESS) {
         WT_LOGW("StartTraceW failed (rc=%lu)", start_rc);
-        free(prop);
-        if (start_rc == ERROR_ACCESS_DENIED) {
-            return WT_ERR_ACCESS_DENIED;
+        result = (start_rc == ERROR_ACCESS_DENIED) ? WT_ERR_ACCESS_DENIED
+                                                   : WT_ERR_WIN32;
+        goto cleanup;
+    }
+    started = 1;
+
+    {
+        ULONG enable_rc = EnableTraceEx2(session, &WT_ETW_KERNEL_PROCESS,
+                                         EVENT_CONTROL_CODE_ENABLE_PROVIDER,
+                                         TRACE_LEVEL_INFORMATION, 0, 0, 0,
+                                         NULL);
+        if (enable_rc != ERROR_SUCCESS) {
+            WT_LOGW("EnableTraceEx2 Kernel-Process failed (rc=%lu)", enable_rc);
         }
-        return WT_ERR_WIN32;
-    }
 
-    ULONG enable_rc = EnableTraceEx2(session, &WT_ETW_KERNEL_PROCESS,
-                                     EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                                     TRACE_LEVEL_INFORMATION, 0, 0, 0, NULL);
-    if (enable_rc != ERROR_SUCCESS) {
-        WT_LOGW("EnableTraceEx2 Kernel-Process failed (rc=%lu)", enable_rc);
-    }
-
-    enable_rc = EnableTraceEx2(session, &WT_ETW_DIAG_PERF,
-                               EVENT_CONTROL_CODE_ENABLE_PROVIDER,
-                               TRACE_LEVEL_INFORMATION, 0, 0, 0, NULL);
-    if (enable_rc != ERROR_SUCCESS) {
-        WT_LOGW("EnableTraceEx2 Diagnostics-Performance failed (rc=%lu)",
-                enable_rc);
+        enable_rc = EnableTraceEx2(session, &WT_ETW_DIAG_PERF,
+                                   EVENT_CONTROL_CODE_ENABLE_PROVIDER,
+                                   TRACE_LEVEL_INFORMATION, 0, 0, 0, NULL);
+        if (enable_rc != ERROR_SUCCESS) {
+            WT_LOGW("EnableTraceEx2 Diagnostics-Performance failed (rc=%lu)",
+                    enable_rc);
+        }
     }
 
     Sleep(duration_ms);
-
-    ULONG stop_rc = ControlTraceW(session, logger_name, prop,
-                                  EVENT_TRACE_CONTROL_STOP);
-    free(prop);
-
-    if (stop_rc != ERROR_SUCCESS) {
-        WT_LOGW("ControlTraceW stop failed (rc=%lu)", stop_rc);
-        return WT_ERR_WIN32;
-    }
-
     StringCchCopyW(etl_path, etl_path_count, log_file);
-    return WT_OK;
+
+cleanup:
+    /* Phase 139: always stop if we started — never leave WinTuneLogin running. */
+    if (started && prop != NULL) {
+        stop_rc = ControlTraceW(session, logger_name, prop,
+                                EVENT_TRACE_CONTROL_STOP);
+        if (stop_rc != ERROR_SUCCESS) {
+            WT_LOGW("ControlTraceW stop failed (rc=%lu)", stop_rc);
+            /* Retry by name in case the handle is stale. */
+            (void)ControlTraceW(0, logger_name, prop, EVENT_TRACE_CONTROL_STOP);
+            if (result == WT_OK) {
+                result = WT_ERR_WIN32;
+            }
+        }
+    }
+    free(prop);
+    return result;
 }
 
 WT_Result wt_boot_analyze_etl(const wchar_t *etl_path, WT_BootReport *report)

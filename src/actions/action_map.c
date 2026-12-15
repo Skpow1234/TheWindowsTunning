@@ -53,6 +53,7 @@ static const wchar_t *g_advisory_ids[] = {
     L"WT-POWER-004",
     L"WT-BOOT-001",
     L"WT-BOOT-002",
+    L"WT-BOOT-003",
     L"WT-UPDATE-001",
     L"WT-UPDATE-002",
     L"WT-UPDATE-003",

@@ -134,20 +134,24 @@ int wt_confidence_compute(const WT_ScanReport *report, WT_ConfMetric metric,
         conf += 2; /* exactly 2 samples */
     }
 
-    if (window_ms >= 8000ul) {
-        conf += 8;
-    } else if (window_ms >= 3000ul) {
-        conf += 5;
-    } else if (window_ms >= 1000ul) {
-        conf += 2;
-    }
+    /* Phase 138: boot confidence is driven by history.count, not live scan
+     * window/spread. */
+    if (metric != WT_CONF_BOOT) {
+        if (window_ms >= 8000ul) {
+            conf += 8;
+        } else if (window_ms >= 3000ul) {
+            conf += 5;
+        } else if (window_ms >= 1000ul) {
+            conf += 2;
+        }
 
-    if (spread > 40.0) {
-        conf -= 12;
-    } else if (spread > 25.0) {
-        conf -= 8;
-    } else if (spread > 15.0) {
-        conf -= 3;
+        if (spread > 40.0) {
+            conf -= 12;
+        } else if (spread > 25.0) {
+            conf -= 8;
+        } else if (spread > 15.0) {
+            conf -= 3;
+        }
     }
 
     if (metric == WT_CONF_DISK && report != NULL) {
@@ -163,10 +167,13 @@ int wt_confidence_compute(const WT_ScanReport *report, WT_ConfMetric metric,
         }
     }
     if (metric == WT_CONF_BOOT && report != NULL) {
-        if (report->boot.history.count >= 3) {
+        size_t n = report->boot.history.count;
+        if (n >= 5) {
+            conf += 8;
+        } else if (n >= 3) {
             conf += 5;
-        } else if (report->boot.history.count <= 1) {
-            conf -= 10;
+        } else if (n <= 1) {
+            conf -= 12;
         }
     }
 

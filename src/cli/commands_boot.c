@@ -61,11 +61,15 @@ static void wt_print_boot_text(const WT_BootReport *boot)
                boot->history.slow_count, boot->history.degraded_count);
         printf("  Cold: %u", boot->history.cold_count);
         if (boot->history.cold_count > 0) {
-            printf(" (avg %.1f s)", boot->history.avg_cold_ms / 1000.0);
+            printf(" (avg %.1f s, median %.1f s)",
+                   boot->history.avg_cold_ms / 1000.0,
+                   boot->history.median_cold_ms / 1000.0);
         }
         printf("  |  Warm/hybrid: %u", boot->history.warm_count);
         if (boot->history.warm_count > 0) {
-            printf(" (avg %.1f s)", boot->history.avg_warm_ms / 1000.0);
+            printf(" (avg %.1f s, median %.1f s)",
+                   boot->history.avg_warm_ms / 1000.0,
+                   boot->history.median_warm_ms / 1000.0);
         }
         if (boot->history.unknown_count > 0) {
             printf("  |  Unknown: %u", boot->history.unknown_count);
@@ -89,12 +93,13 @@ static void wt_print_boot_text(const WT_BootReport *boot)
         }
     }
 
-    if (boot->main_path_ms > 0 || boot->post_boot_ms > 0) {
-        printf("\nBoot breakdown:\n");
+    if (boot->main_path_ms > 0 || boot->post_boot_ms > 0 ||
+        boot->kernel_init_ms > 0) {
+        printf("\nBoot breakdown (kernel/main path vs login):\n");
         if (boot->main_path_ms > 0) {
             wchar_t t[32];
             wt_format_duration_ms(boot->main_path_ms, t, ARRAYSIZE(t));
-            printf("  Main path:     %ls\n", t);
+            printf("  Main path:     %ls  (firmware/kernel path)\n", t);
         }
         if (boot->kernel_init_ms > 0) {
             wchar_t t[32];
@@ -109,7 +114,7 @@ static void wt_print_boot_text(const WT_BootReport *boot)
         if (boot->post_boot_ms > 0) {
             wchar_t t[32];
             wt_format_duration_ms(boot->post_boot_ms, t, ARRAYSIZE(t));
-            printf("  Post-boot:     %ls\n", t);
+            printf("  Login/post:    %ls  (user-session delay)\n", t);
         }
     }
 
@@ -121,7 +126,7 @@ static void wt_print_boot_text(const WT_BootReport *boot)
     }
 
     if (boot->component_count > 0) {
-        printf("\nDriver / service start waterfall (%zu, by impact)",
+        printf("\nDriver / service start waterfall (%zu, by duration)",
                boot->component_count);
         if (boot->waterfall_total_ms > 0) {
             wchar_t tot[32];
@@ -146,6 +151,9 @@ static void wt_print_boot_text(const WT_BootReport *boot)
             if (c->event_id > 0) {
                 printf("  [E%u]", c->event_id);
             }
+            if (c->unsigned_driver) {
+                printf("  [unsigned]");
+            }
             printf("\n");
             if (c->service_matched) {
                 wprintf(L"             service %ls (%hs", c->service_name,
@@ -154,6 +162,9 @@ static void wt_print_boot_text(const WT_BootReport *boot)
                     printf(", pid %lu", c->service_pid);
                 }
                 printf(")\n");
+            }
+            if (c->unsigned_driver) {
+                printf("             (unsigned driver — review only; not removed)\n");
             }
             if (c->detail[0] != L'\0') {
                 wprintf(L"             %ls\n", c->detail);
