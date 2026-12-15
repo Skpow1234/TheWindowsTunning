@@ -20,7 +20,7 @@ The rest is planned: boot depth, fleet packs, release automation, and the
 doc follow-ups in phases 154–157.
 The full list is [`milestones.md`](milestones.md).
 
-Initial version: **0.1.0**. Current release: **0.3.0**.
+Initial version: **0.1.0**. Current release: **0.4.0**.
 
 The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 
