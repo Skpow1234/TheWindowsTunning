@@ -357,14 +357,18 @@ static const WT_CliHelpEntry g_help[] = {
     },
     {
         L"fleet",
-        "Pack multi-host JSON reports into a local ZIP",
-        "Pack multi-host JSON reports into a local ZIP. No upload.",
+        "Pack / diff multi-host JSON reports (local ZIP only)",
+        "Pack schema-2 JSON reports into a local ZIP (+ host CSV), or diff two packs. No upload.",
         "no",
         "no",
-        "wintune fleet pack --input DIR [--output PATH]",
-        "  pack --input DIR    Required input directory\n"
-        "  --output PATH       Optional ZIP path",
-        "0 ok; 2 usage; 12 not_found; 20 error (local ZIP write only)"
+        "wintune fleet pack --input DIR [--output PATH] [--redact]",
+        "  pack --input DIR    Required input directory (schema 2 reports)\n"
+        "  --output PATH       ZIP path (default fleet-pack.zip)\n"
+        "  --redact            Blank hostname/username in packed copies\n"
+        "  --include-history   Also pack local history JSON\n"
+        "  diff --input A.zip --output B.zip\n"
+        "                      Hosts whose high findings changed",
+        "0 ok; 2 usage; 12 not_found; 20 error (local only; no upload)"
     },
     {
         L"commands",

@@ -537,16 +537,34 @@ Test-ExpectExit "service repair" @("service", "repair", "--dry-run") `
 Test-ExpectOk "rollback list" @("rollback", "list")
 Test-JsonOk "rollback list --json" @("rollback", "list", "--json")
 
-# Fleet pack (local-only ZIP of JSON reports)
+# Fleet pack (local-only ZIP of JSON reports; schema 2)
 $fleetIn = Join-Path $OutDir "fleet-in"
 $fleetOut = Join-Path $OutDir "fleet-pack.zip"
+$fleetCsv = Join-Path $OutDir "fleet-pack.csv"
+$fleetBad = Join-Path $OutDir "fleet-bad"
+$fleetOut2 = Join-Path $OutDir "fleet-pack2.zip"
 New-Item -ItemType Directory -Path $fleetIn -Force | Out-Null
-Set-Content -LiteralPath (Join-Path $fleetIn "host-a.json") -Value '{"schema_version":"2.0.0","document":"scan"}' -Encoding utf8
+Set-Content -LiteralPath (Join-Path $fleetIn "host-a.json") -Value '{"schema_version":"2.0.0","document":"scan","hostname":"host-a","recommendations":[{"id":"WT-X","severity":"high"}]}' -Encoding utf8
 Test-ExpectOk "fleet pack" @("fleet", "pack", "--input", $fleetIn, "--output", $fleetOut)
 if ((Test-Path -LiteralPath $fleetOut) -and ((Get-Item $fleetOut).Length -gt 0)) {
     Write-CaseResult "fleet pack artifact" "PASS"
 } else {
     Write-CaseResult "fleet pack artifact" "FAIL" "missing or empty $fleetOut"
+}
+if (Test-Path -LiteralPath $fleetCsv) {
+    Write-CaseResult "fleet pack host CSV" "PASS"
+} else {
+    Write-CaseResult "fleet pack host CSV" "FAIL" "missing $fleetCsv"
+}
+Test-ExpectOk "fleet pack --redact" @("fleet", "pack", "--input", $fleetIn, "--output", $fleetOut2, "--redact")
+New-Item -ItemType Directory -Path $fleetBad -Force | Out-Null
+Set-Content -LiteralPath (Join-Path $fleetBad "ok.json") -Value '{"schema_version":"2.0.0","document":"scan"}' -Encoding utf8
+Set-Content -LiteralPath (Join-Path $fleetBad "legacy.json") -Value '{"schema_version":"1.0.0","document":"scan"}' -Encoding utf8
+Test-ExpectExit "fleet pack mixed schema" @("fleet", "pack", "--input", $fleetBad, "--output", (Join-Path $OutDir "fleet-mixed.zip")) `
+    -ExitCodes @(2) -StdoutOrErrRegex "schema|mixed|legacy"
+Test-ExpectExit "fleet upload refused" @("fleet", "upload") -ExitCodes @(2) -StdoutOrErrRegex "upload"
+if ((Test-Path -LiteralPath $fleetOut) -and (Test-Path -LiteralPath $fleetOut2)) {
+    Test-ExpectOk "fleet diff" @("fleet", "diff", "--input", $fleetOut, "--output", $fleetOut2)
 }
 
 # --- Dry-run JSON includes nested rollback body (Phase 93) ---

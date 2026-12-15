@@ -10,13 +10,16 @@ well-behaved terminal program.
 
 ```bash
 ssh user@windows-machine "wintune scan"
-ssh user@windows-machine "wintune scan --json"
-ssh user@windows-machine "wintune doctor"
+ssh user@windows-machine "wintune scan --json --schema-version 2"
+ssh user@windows-machine "wintune doctor --fail-on high"   # exit 15 on high
 ssh user@windows-machine "wintune recommend --json"
 ssh user@windows-machine "wintune report --format json --output report.json"
 ssh user@windows-machine "wintune top --watch"          # falls back to snapshot
 ssh -t user@windows-machine "wintune tui --safe-terminal"
 ```
+
+See [`fleet.md`](fleet.md) for multi-host loops, Ansible, and `fleet pack` /
+`fleet diff` (local-only; no upload).
 
 The CLI and TUI avoid assumptions that only hold in a local Windows Terminal
 session.

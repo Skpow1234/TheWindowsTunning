@@ -48,6 +48,7 @@ typedef struct WT_CliOptions {
     long delay_seconds;         /* --seconds N (tasks/startup delay) */
     long days;                  /* --days N (Phase 92 snooze / 103 retention; -1 = default) */
     int include_history;        /* --include-history (Phase 105 fleet pack) */
+    int redact;                 /* --redact (Phase 144 fleet pack / shared report) */
     int measured;               /* --measured (Phase 10 boot correlation) */
     int via_service;            /* --via-service (Phase 11 service IPC) */
     int json_errors;            /* --json-errors (machine-readable failures) */

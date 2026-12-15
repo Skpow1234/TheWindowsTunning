@@ -793,51 +793,59 @@ Scan/doctor text when `boot_result == ACCESS_DENIED`: `wintune boot analyze` / `
 
 ### Phase 141 — Schema check
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Validate each input report against schema 2 before packing.
+`wt_fleet_inspect_reports` requires `schema_version` major 2 per `reports/*` file.
 
 ### Phase 142 — Mixed schema
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Reject a pack that mixes schema 1 and schema 2, and name the file.
+Conflict names the offending basename on stderr.
 
 ### Phase 143 — Host CSV
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add a CSV host summary next to the zip.
+`<zip-stem>.csv` with file, hostname, schema_version, high_count.
 
 ### Phase 144 — Redact
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add a redact flag that strips hostname and username from a shared report.
+`fleet pack --redact` blanks those keys in packed copies (inputs untouched).
 
 ### Phase 145 — Pack diff
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Compare two fleet packs and list hosts whose high findings changed.
+`wintune fleet diff --input a.zip --output b.zip`.
 
 ### Phase 146 — No upload
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Keep pack local. Do not add an upload command.
+`fleet upload` refused; docs/help state packs never upload.
 
 ### Phase 147 — Automation examples
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Update the SSH and Ansible examples for schema 2 and `--fail-on`.
+`docs/fleet.md` (+ SSH notes) use schema 2 and exit 15.
 
 ### Phase 148 — Exit-code test
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Make the documented exit-code table a test against `exit_codes.c`.
+`tests/test_exit_codes.c` asserts codes 0/2/10–15/20–21 and names.
 
 ---
 

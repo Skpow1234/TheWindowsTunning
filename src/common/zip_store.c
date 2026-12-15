@@ -356,3 +356,191 @@ void wt_zip_abort(WT_ZipWriter *z)
     z->failed = 1;
     z->path[0] = L'\0';
 }
+
+static unsigned short wt_zip_get_u16(const unsigned char *b)
+{
+    return (unsigned short)(b[0] | ((unsigned short)b[1] << 8));
+}
+
+static unsigned long wt_zip_get_u32(const unsigned char *b)
+{
+    return (unsigned long)b[0] | ((unsigned long)b[1] << 8) |
+           ((unsigned long)b[2] << 16) | ((unsigned long)b[3] << 24);
+}
+
+WT_Result wt_zip_list_store(const wchar_t *path, WT_ZipReadEntry **out_entries,
+                            size_t *out_count)
+{
+    HANDLE h;
+    WT_ZipReadEntry *list = NULL;
+    size_t count = 0;
+    size_t cap = 0;
+    LARGE_INTEGER file_size;
+
+    if (path == NULL || out_entries == NULL || out_count == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    *out_entries = NULL;
+    *out_count = 0;
+
+    h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        DWORD err = GetLastError();
+        if (err == ERROR_FILE_NOT_FOUND || err == ERROR_PATH_NOT_FOUND) {
+            return WT_ERR_NOT_FOUND;
+        }
+        if (err == ERROR_ACCESS_DENIED) {
+            return WT_ERR_ACCESS_DENIED;
+        }
+        return WT_ERR_WIN32;
+    }
+    if (!GetFileSizeEx(h, &file_size) || file_size.QuadPart < 22) {
+        CloseHandle(h);
+        return WT_ERR_WIN32;
+    }
+
+    for (;;) {
+        unsigned char hdr[30];
+        DWORD n = 0;
+        unsigned long sig;
+        unsigned short method;
+        unsigned long csize;
+        unsigned long usize;
+        unsigned short namelen;
+        unsigned short extralen;
+        char name[260];
+        LARGE_INTEGER cur;
+        LARGE_INTEGER next;
+
+        if (!ReadFile(h, hdr, sizeof(hdr), &n, NULL) || n == 0) {
+            break;
+        }
+        if (n < sizeof(hdr)) {
+            break;
+        }
+        sig = wt_zip_get_u32(hdr);
+        if (sig == 0x02014b50u || sig == 0x06054b50u) {
+            break; /* central directory / EOCD */
+        }
+        if (sig != 0x04034b50u) {
+            free(list);
+            CloseHandle(h);
+            return WT_ERR_WIN32;
+        }
+        method = wt_zip_get_u16(hdr + 8);
+        csize = wt_zip_get_u32(hdr + 18);
+        usize = wt_zip_get_u32(hdr + 22);
+        namelen = wt_zip_get_u16(hdr + 26);
+        extralen = wt_zip_get_u16(hdr + 28);
+        if (namelen == 0 || namelen >= sizeof(name)) {
+            free(list);
+            CloseHandle(h);
+            return WT_ERR_WIN32;
+        }
+        if (!ReadFile(h, name, namelen, &n, NULL) || n != namelen) {
+            free(list);
+            CloseHandle(h);
+            return WT_ERR_WIN32;
+        }
+        name[namelen] = '\0';
+
+        {
+            LARGE_INTEGER zero;
+            zero.QuadPart = 0;
+            if (!SetFilePointerEx(h, zero, &cur, FILE_CURRENT)) {
+                free(list);
+                CloseHandle(h);
+                return WT_ERR_WIN32;
+            }
+        }
+        if (extralen > 0) {
+            next.QuadPart = cur.QuadPart + extralen;
+            if (!SetFilePointerEx(h, next, NULL, FILE_BEGIN)) {
+                free(list);
+                CloseHandle(h);
+                return WT_ERR_WIN32;
+            }
+            cur.QuadPart += extralen;
+        }
+
+        if (method == 0 && csize == usize) {
+            if (count == cap) {
+                size_t ncap = (cap == 0) ? 16u : cap * 2u;
+                WT_ZipReadEntry *nl =
+                    (WT_ZipReadEntry *)realloc(list,
+                                               ncap * sizeof(WT_ZipReadEntry));
+                if (nl == NULL) {
+                    free(list);
+                    CloseHandle(h);
+                    return WT_ERR_OUT_OF_MEMORY;
+                }
+                list = nl;
+                cap = ncap;
+            }
+            memset(&list[count], 0, sizeof(list[count]));
+            memcpy(list[count].name, name, (size_t)namelen + 1u);
+            list[count].size = usize;
+            list[count].data_offset = (unsigned long long)cur.QuadPart;
+            count++;
+        }
+
+        next.QuadPart = cur.QuadPart + (LONGLONG)csize;
+        if (!SetFilePointerEx(h, next, NULL, FILE_BEGIN)) {
+            free(list);
+            CloseHandle(h);
+            return WT_ERR_WIN32;
+        }
+    }
+
+    CloseHandle(h);
+    *out_entries = list;
+    *out_count = count;
+    return WT_OK;
+}
+
+WT_Result wt_zip_read_entry_bytes(const wchar_t *path,
+                                  const WT_ZipReadEntry *entry, char **out_data,
+                                  size_t *out_len)
+{
+    HANDLE h;
+    char *buf;
+    DWORD n = 0;
+    LARGE_INTEGER off;
+
+    if (path == NULL || entry == NULL || out_data == NULL || out_len == NULL) {
+        return WT_ERR_INVALID_ARGUMENT;
+    }
+    *out_data = NULL;
+    *out_len = 0;
+    if (entry->size > 32u * 1024u * 1024u) {
+        return WT_ERR_NOT_SUPPORTED;
+    }
+
+    h = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING,
+                    FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE) {
+        return WT_ERR_WIN32;
+    }
+    off.QuadPart = (LONGLONG)entry->data_offset;
+    if (!SetFilePointerEx(h, off, NULL, FILE_BEGIN)) {
+        CloseHandle(h);
+        return WT_ERR_WIN32;
+    }
+    buf = (char *)malloc((size_t)entry->size + 1u);
+    if (buf == NULL) {
+        CloseHandle(h);
+        return WT_ERR_OUT_OF_MEMORY;
+    }
+    if (entry->size > 0 &&
+        (!ReadFile(h, buf, entry->size, &n, NULL) || n != entry->size)) {
+        free(buf);
+        CloseHandle(h);
+        return WT_ERR_WIN32;
+    }
+    buf[entry->size] = '\0';
+    CloseHandle(h);
+    *out_data = buf;
+    *out_len = (size_t)entry->size;
+    return WT_OK;
+}

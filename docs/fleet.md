@@ -25,18 +25,25 @@ for h in host1 host2 host3; do
 done
 ```
 
-### Doctor with error JSON
+### Doctor with error JSON and `--fail-on`
 
 When a host may fail (service missing, access denied), use `--json-errors` so
-stdout is always valid JSON on failure:
+stdout is always valid JSON on failure. Gate CI/automation on severity with
+`--fail-on high|critical` (exit **15** when matched):
 
 ```bash
-ssh "admin@${h}" "wintune doctor --json --json-errors" > "reports/${h}-doctor.json"
+ssh "admin@${h}" "wintune doctor --json --json-errors --fail-on high" \
+  > "reports/${h}-doctor.json"
 code=$?
-if [ "$code" -ne 0 ]; then
-  jq -r '.error.message // "unknown"' "reports/${h}-doctor.json"
-fi
+case "$code" in
+  0)  echo "${h}: clean" ;;
+  15) echo "${h}: high finding (threshold)" ;;
+  *)  jq -r '.error.message // "unknown"' "reports/${h}-doctor.json" ;;
+esac
 ```
+
+Schema 2 is the default (`schema_version: "2.0.0"`). Pin explicitly if needed:
+`wintune scan --json --schema-version 2`.
 
 ### Exit code branching
 
@@ -47,6 +54,7 @@ case $? in
   10) echo "cancelled" ;;
   11) echo "needs elevation" ;;
   13) echo "blocked or advisory" ;;
+  15) echo "fail-on threshold" ;;
   *)  echo "other failure" ;;
 esac
 ```
@@ -86,22 +94,23 @@ foreach ($h in $hosts) {
 ## Ansible ad-hoc
 
 ```yaml
-# playbook snippet
-- name: WinTune scan each Windows host
+# playbook snippet — schema 2 JSON by default
+- name: WinTune doctor each Windows host
   hosts: windows
   gather_facts: false
   tasks:
-    - name: Run wintune scan
+    - name: Run wintune doctor (fail-on high → rc 15)
       ansible.windows.win_shell: >
-        wintune scan --json --compact-json --json-errors
-      register: wintune_scan
-      failed_when: wintune_scan.rc not in [0]
+        wintune doctor --json --compact-json --json-errors --fail-on high
+        --schema-version 2
+      register: wintune_doctor
+      failed_when: wintune_doctor.rc not in [0, 15]
       changed_when: false
 
     - name: Save report locally
       delegate_to: localhost
       copy:
-        content: "{{ wintune_scan.stdout }}"
+        content: "{{ wintune_doctor.stdout }}"
         dest: "reports/{{ inventory_hostname }}.json"
 ```
 
@@ -141,6 +150,7 @@ See [`service.md`](service.md).
 ## What WinTune never does in fleet mode
 
 - No default cloud upload or telemetry
+- **No `fleet upload` command** — packs stay on disk (Phase 146)
 - No hidden background agent unless the user installs the Windows Service
 - No UAC bypass — elevation must come from the SSH session or service
 
@@ -149,12 +159,15 @@ Elastic, etc.).
 
 ---
 
-## Fleet report pack (Phase 46)
+## Fleet report pack (Phases 46, 141–145)
 
-After collecting per-host JSON scans into a directory, bundle them locally:
+After collecting per-host JSON scans into a directory, bundle them locally.
+Each input report must be **schema 2**; mixed schema 1 + 2 packs are rejected
+with the offending file named.
 
 ```bash
 wintune fleet pack --input reports/ --output fleet-pack.zip
+wintune fleet pack --input reports/ --output fleet-pack.zip --redact
 ```
 
 The ZIP is STORE-only (uncompressed) and contains:
@@ -163,13 +176,16 @@ The ZIP is STORE-only (uncompressed) and contains:
 |-------|---------|
 | `manifest.json` | Pack metadata, file list, per-file SHA-256 |
 | `CHECKSUMS.sha256` | `sha256sum`-style lines for each report |
-| `reports/<name>.json` | Original scan JSON files |
+| `reports/<name>.json` | Scan JSON (redacted copies when `--redact`) |
 
-WinTune prints the ZIP SHA-256 when done. Nothing is uploaded.
+A host summary CSV is written **beside** the ZIP (`fleet-pack.csv`).
 
 ```bash
 # Automation-friendly result
 wintune fleet pack --input reports/ --output fleet-pack.zip --json
+
+# Compare two packs (hosts whose high/critical findings changed)
+wintune fleet diff --input fleet-old.zip --output fleet-new.zip
 ```
 
-**Never:** cloud sync, telemetry upload, or mandatory phone-home.
+**Never:** cloud sync, telemetry upload, `fleet upload`, or mandatory phone-home.
