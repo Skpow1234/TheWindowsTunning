@@ -66,8 +66,9 @@ Get-FileHash .\WinTune-x.y.z-win-x64.zip -Algorithm SHA256
 
 ### Install
 1. Extract ZIP to e.g. `C:\Tools\WinTune`
-2. Optional: run `Add-To-Path.cmd`
-3. `wintune doctor` or double-click `Launch-WinTune.cmd`
+2. Optional: run `Add-To-Path.cmd` (refuses if already on PATH; exit 1)
+3. Verify the zip: `wintune checksum WinTune-<ver>-win-x64.zip`
+4. `wintune doctor` or double-click `Launch-WinTune.cmd`
 ```
 
 ## Signing (optional)

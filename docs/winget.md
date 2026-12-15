@@ -27,15 +27,17 @@ GitHub Release.
    not a release asset until the Release workflow uploads the zip. The x64
    job publishes on its own; ARM64 assets are attached only when that job
    succeeds.
-2. Copy SHA-256 from `WinTune-<ver>-win-x64.zip.sha256` (and arm64, when that
-   zip was uploaded) into `WinTune.WinTune.installer.yaml`.
-3. Bump `PackageVersion` in all three YAML files to match the tag (no `v` prefix).
-   The drafts currently match the published **0.3.0** release.
-   The binary must be built from a commit that statically links the CRT
-   (`MSVC_RUNTIME_LIBRARY=MultiThreaded`). An older zip imports         
-   `VCRUNTIME140.dll`. WinGet then runs `wintune.exe` on a clean image and
-   records exit `-1073741515` (`STATUS_DLL_NOT_FOUND`). Do not declare a
-   `Microsoft.VCRedist` dependency for that; ship the static binary instead.
+2. Fill hashes, URLs, and `PackageVersion` in one step (Phases 149–150).
+   The script also expands each zip and fails if `wintune.exe` imports
+   `VCRUNTIME140.dll` (static CRT gate):
+
+```powershell
+.\scripts\update-winget-hashes.ps1 -Version 0.4.0
+# optional: -SkipArm64 when no arm64 asset was published
+```
+
+   Do not declare a `Microsoft.VCRedist` dependency; ship the `/MT` binary.
+3. Confirm the drafts match the published tag (no `v` prefix).
 4. Validate locally if you have the winget client tools:
 
 ```powershell

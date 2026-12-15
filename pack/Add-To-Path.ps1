@@ -29,8 +29,9 @@ if ($Remove) {
 }
 
 if ($exists) {
-    Write-Host "Already on user PATH: $Dir"
-    exit 0
+    # Phase 153: refuse a duplicate PATH entry (do not treat as success).
+    Write-Error "Refusing duplicate PATH entry: $Dir is already on the user PATH."
+    exit 1
 }
 
 $newPath = if ($userPath.Trim() -eq "") { $Dir } else { "$userPath;$Dir" }

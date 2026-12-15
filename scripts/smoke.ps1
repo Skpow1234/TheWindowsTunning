@@ -567,6 +567,25 @@ if ((Test-Path -LiteralPath $fleetOut) -and (Test-Path -LiteralPath $fleetOut2))
     Test-ExpectOk "fleet diff" @("fleet", "diff", "--input", $fleetOut, "--output", $fleetOut2)
 }
 
+# --- Checksum vs .sha256 sidecar (Phase 152) ---
+$ckZip = Join-Path $OutDir "checksum-sample.zip"
+$ckSide = "$ckZip.sha256"
+# Reuse fleet pack zip if present; otherwise write a tiny archive.
+if (-not (Test-Path -LiteralPath $ckZip)) {
+    if (Test-Path -LiteralPath $fleetOut) {
+        Copy-Item -LiteralPath $fleetOut -Destination $ckZip -Force
+    } else {
+        Compress-Archive -Path (Join-Path $fleetIn "host-a.json") -DestinationPath $ckZip -Force
+    }
+}
+$ckHash = (Get-FileHash -LiteralPath $ckZip -Algorithm SHA256).Hash.ToLowerInvariant()
+Set-Content -LiteralPath $ckSide -Value "$ckHash  checksum-sample.zip" -Encoding utf8
+Test-ExpectOk "checksum" @("checksum", $ckZip)
+Test-ExpectOk "checksum --json" @("checksum", $ckZip, "--json")
+$badSide = Join-Path $OutDir "checksum-bad.sha256"
+Set-Content -LiteralPath $badSide -Value ("0" * 64 + "  checksum-sample.zip") -Encoding utf8
+Test-ExpectExit "checksum mismatch" @("checksum", $ckZip, "--sidecar", $badSide) -ExitCodes @(20)
+
 # --- Dry-run JSON includes nested rollback body (Phase 93) ---
 Test-JsonOk "apply --dry-run --json" @("apply", "WT-POWER-001", "--dry-run", "--json") `
     -MustContain @("dry_run", "rollback", "action_type", "previous_value", "new_value")

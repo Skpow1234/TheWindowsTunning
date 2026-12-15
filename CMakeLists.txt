@@ -160,6 +160,7 @@ add_executable(wintune
     src/tray/tray_status.c
     src/cli/commands_tray.c
     src/cli/commands_fleet.c
+    src/cli/commands_checksum.c
 
     # Phase 21 resources (icon, VERSIONINFO, manifest)
     ${CMAKE_BINARY_DIR}/wintune.rc

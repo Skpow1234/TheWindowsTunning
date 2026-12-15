@@ -212,11 +212,46 @@ jobs:
           name: wintune-x64-setup
           path: dist
 
+      - name: Build release body with SIGNING.txt (Phase 151)
+        shell: bash
+        env:
+          VER: ${{ needs.resolve-version.outputs.value }}
+        run: |
+          set -euo pipefail
+          zip="dist/WinTune-${VER}-win-x64.zip"
+          status="unknown"
+          if [ -f "$zip" ]; then
+            if command -v unzip >/dev/null 2>&1; then
+              status="$(unzip -p "$zip" SIGNING.txt 2>/dev/null | tr -d '\r\n' || true)"
+            fi
+            if [ -z "$status" ]; then
+              status="unsigned"
+            fi
+          else
+            status="missing-zip"
+          fi
+          {
+            echo "## Signing"
+            echo
+            echo "Authenticode status from \`SIGNING.txt\` in the x64 portable zip: **${status}**"
+            echo
+            echo "Verify downloads with:"
+            echo
+            echo '```'
+            echo "wintune checksum WinTune-${VER}-win-x64.zip"
+            echo '```'
+            echo
+            echo "See docs/signing.md for Authenticode checks."
+            echo
+          } > release-body.md
+          echo "SIGNING status: $status"
+
       - name: Upload x64 release assets
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && format('v{0}', needs.resolve-version.outputs.value) || github.ref_name }}
           name: WinTune ${{ needs.resolve-version.outputs.value }}
+          body_path: release-body.md
           generate_release_notes: true
           fail_on_unmatched_files: false
           files: |

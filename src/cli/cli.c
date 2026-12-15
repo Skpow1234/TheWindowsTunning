@@ -24,6 +24,7 @@
 #include "cli/commands_tray.h"
 #include "cli/commands_apps.h"
 #include "cli/commands_fleet.h"
+#include "cli/commands_checksum.h"
 #include "cli/commands_storage.h"
 #include "cli/commands_reliability.h"
 #include "cli/commands_memory.h"
@@ -333,6 +334,8 @@ int wt_cli_run(int argc, wchar_t **argv)
         rc = wt_cmd_tray(&opts);
     } else if (wcscmp(command, L"fleet") == 0) {
         rc = wt_cmd_fleet(&opts);
+    } else if (wcscmp(command, L"checksum") == 0) {
+        rc = wt_cmd_checksum(&opts);
     } else if (wcscmp(command, L"commands") == 0) {
         /* Phase 124: inventory for scripting (JSON preferred). */
         if (opts.json || opts.ndjson) {

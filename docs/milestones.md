@@ -853,33 +853,38 @@ Conflict names the offending basename on stderr.
 
 ### Phase 149 — WinGet hash script
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Generate the winget YAML hashes from the release zip in one script.
+`scripts/update-winget-hashes.ps1` patches `packaging/winget/*.yaml` from dist zips.
 
 ### Phase 150 — Static CRT gate
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Fail that script if `verify-portable-exe.ps1` finds `VCRUNTIME140.dll`.
+`update-winget-hashes.ps1` expands each zip and runs the portable CRT check first.
 
 ### Phase 151 — Signing in the release notes
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Write `SIGNING.txt` contents into the GitHub Release body.
+Release workflow prepends Authenticode status from the x64 zip’s `SIGNING.txt`.
 
 ### Phase 152 — Checksum command
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Add a user command that checks a downloaded zip against the `.sha256` sidecar.
+`wintune checksum FILE.zip [--sidecar PATH]`.
 
 ### Phase 153 — PATH helper
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Make `Add-To-Path` refuse a duplicate PATH entry.
+`pack/Add-To-Path.ps1` exits 1 when the folder is already on the user PATH.
 
 ---
 

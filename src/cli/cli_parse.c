@@ -167,7 +167,16 @@ int wt_cli_parse_argv(int argc, wchar_t **argv, WT_CliOptions *opts,
             if (i + 1 < argc) {
                 opts->input_path = argv[++i];
             } else {
-                fprintf(stderr, "wintune: --input requires a path argument\n");
+                fprintf(stderr, "wintune: --input requires a path\n");
+                return WT_EXIT_USAGE;
+            }
+        }
+        else if (wcscmp(t, L"--sidecar") == 0) {
+            /* Phase 152: checksum sidecar path (stored in input_path). */
+            if (i + 1 < argc) {
+                opts->input_path = argv[++i];
+            } else {
+                fprintf(stderr, "wintune: --sidecar requires a path\n");
                 return WT_EXIT_USAGE;
             }
         }

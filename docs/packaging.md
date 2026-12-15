@@ -57,7 +57,7 @@ dist/WinTune-0.1.2-win-x64/
 | `resources/wintune.ico` | Explorer / tray icon |
 | `resources/wintune.manifest` | `asInvoker`, DPI, long paths, Win10/11 |
 | `resources/wintune.rc.in` | VERSIONINFO + icon + manifest (CMake fills version) |
-| `pack/Add-To-Path.ps1` | User PATH helper for portable installs |
+| `pack/Add-To-Path.ps1` | User PATH helper; exits 1 if the folder is already on PATH |
 | `scripts/installer/wintune.iss` | Optional Inno Setup installer |
 
 `wintune version` / `WT_VERSION_STRING` should match `-DWINTUNE_VERSION=` used at

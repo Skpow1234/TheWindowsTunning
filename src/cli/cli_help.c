@@ -371,6 +371,17 @@ static const WT_CliHelpEntry g_help[] = {
         "0 ok; 2 usage; 12 not_found; 20 error (local only; no upload)"
     },
     {
+        L"checksum",
+        "Verify a download against its .sha256 sidecar",
+        "Hash a release zip and compare to the adjacent .sha256 sidecar (or --sidecar).",
+        "no",
+        "no",
+        "wintune checksum FILE.zip [--sidecar PATH]",
+        "  FILE.zip            Downloaded archive\n"
+        "  --sidecar PATH      Optional sidecar (default FILE.zip.sha256)",
+        "0 match; 12 missing; 20 mismatch"
+    },
+    {
         L"commands",
         "List commands as JSON (name / mutates / admin)",
         "Emit a machine-readable inventory of CLI commands.",
