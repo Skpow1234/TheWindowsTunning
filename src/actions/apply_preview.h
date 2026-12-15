@@ -9,7 +9,9 @@
 #include "actions/action_map.h"
 #include "system/power.h"
 
-/* Read-only apply preview (Phase 36). Never writes system state or rollback. */
+/* Read-only apply preview (Phase 36). Never writes system state or rollback.
+ * Phase 93: JSON dry-run includes a nested `rollback` body matching the
+ * on-disk record shape (id/timestamp/command null until a real apply). */
 typedef struct WT_ApplyPreview {
     wchar_t rec_id[64];
     wchar_t target_id[280];

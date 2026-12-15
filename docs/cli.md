@@ -623,7 +623,8 @@ wintune apply WT-POWER-001 --via-service --yes
 ```
 
 - `--dry-run` / `--preview` shows the exact change and rollback payload without
-  mutating (see [`docs/apply.md`](apply.md)).
+  mutating (see [`docs/apply.md`](apply.md)). With `--json`, the payload includes
+  a nested `rollback` object (Phase 93) matching the on-disk record body.
 - Power recommendations need only the id; startup/task applies require a
   **target id** as the second argument (see `wintune startup`).
 - Never applies all recommendations blindly.

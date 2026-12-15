@@ -710,15 +710,30 @@ void wt_apply_preview_print_text(FILE *out, const WT_ApplyPreview *p)
     if (p->summary[0] != '\0') {
         fprintf(out, "\n%s\n", p->summary);
     }
+    if (p->rollback_available && !p->blocked) {
+        fputs("\nRollback body (would be written on apply):\n", out);
+        fprintf(out, "  action_type:     %ls\n",
+                p->action_type[0] != L'\0' ? p->action_type : L"(none)");
+        fprintf(out, "  previous_value:  %ls\n",
+                p->previous_value[0] != L'\0' ? p->previous_value : L"(empty)");
+        fprintf(out, "  new_value:       %ls\n",
+                p->new_value[0] != L'\0' ? p->new_value : L"(empty)");
+        fputs("  (id / timestamp / rollback_command assigned on apply)\n", out);
+    }
     fputs("\nNo system changes were made. Re-run without --dry-run to apply.\n",
           out);
 }
 
 void wt_apply_preview_print_json(FILE *out, const WT_ApplyPreview *p)
 {
+    const wchar_t *action_id;
+
     if (out == NULL || p == NULL) {
         return;
     }
+    /* Match wt_rollback_write: startup/task records use the target id. */
+    action_id = (p->target_id[0] != L'\0') ? p->target_id : p->rec_id;
+
     fputs("{\n", out);
     fputs("  \"command\": \"apply\",\n", out);
     fputs("  \"dry_run\": true,\n", out);
@@ -748,7 +763,33 @@ void wt_apply_preview_print_json(FILE *out, const WT_ApplyPreview *p)
     fprintf(out, "  \"blocked\": %s,\n", p->blocked ? "true" : "false");
     fprintf(out, "  \"requires_admin\": %s,\n",
             p->requires_admin ? "true" : "false");
-    fprintf(out, "  \"rollback_available\": %s\n",
+    fprintf(out, "  \"rollback_available\": %s,\n",
             p->rollback_available ? "true" : "false");
+
+    /* Phase 93: nested rollback body (same fields as an on-disk record). */
+    if (p->rollback_available && !p->blocked) {
+        fputs("  \"rollback\": {\n", out);
+        fputs("    \"id\": null,\n", out);
+        fputs("    \"timestamp_utc\": null,\n", out);
+        fputs("    \"action_id\": \"", out);
+        wt_json_escape_w(out, action_id);
+        fputs("\",\n", out);
+        fputs("    \"action_type\": \"", out);
+        wt_json_escape_w(out, p->action_type);
+        fputs("\",\n", out);
+        fputs("    \"description\": \"", out);
+        wt_json_escape_w(out, p->description);
+        fputs("\",\n", out);
+        fputs("    \"previous_value\": \"", out);
+        wt_json_escape_w(out, p->previous_value);
+        fputs("\",\n", out);
+        fputs("    \"new_value\": \"", out);
+        wt_json_escape_w(out, p->new_value);
+        fputs("\",\n", out);
+        fputs("    \"rollback_command\": null\n", out);
+        fputs("  }\n", out);
+    } else {
+        fputs("  \"rollback\": null\n", out);
+    }
     fputs("}\n", out);
 }

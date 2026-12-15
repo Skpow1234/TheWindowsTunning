@@ -3,8 +3,11 @@
 #include "system/power.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <wchar.h>
+#include <windows.h>
+#include <strsafe.h>
 
 static int g_failed = 0;
 
@@ -107,6 +110,68 @@ int main(void)
     req.rec_id = L"NOT-A-REAL-ID";
     expect_int(wt_apply_preview_from_request(&req, &preview), WT_ERR_NOT_FOUND,
                "unknown id");
+
+    /* Phase 93: dry-run JSON includes nested rollback body (or null). */
+    {
+        wchar_t path[MAX_PATH];
+        char buf[4096];
+        FILE *f = NULL;
+        size_t n;
+        DWORD tmp_len;
+
+        expect_int(wt_apply_preview_power(WT_POWER_HIGH_PERF, &preview), WT_OK,
+                   "preview for json");
+        tmp_len = GetTempPathW(ARRAYSIZE(path), path);
+        expect_true(tmp_len > 0 && tmp_len < ARRAYSIZE(path), "temp path");
+        if (tmp_len > 0 && tmp_len < ARRAYSIZE(path)) {
+            StringCchCatW(path, ARRAYSIZE(path), L"wintune-preview-93.json");
+            if (_wfopen_s(&f, path, L"wb+") == 0 && f != NULL) {
+                wt_apply_preview_print_json(f, &preview);
+                rewind(f);
+                n = fread(buf, 1, sizeof(buf) - 1, f);
+                buf[n] = '\0';
+                fclose(f);
+                DeleteFileW(path);
+                expect_true(strstr(buf, "\"dry_run\": true") != NULL,
+                            "json dry_run");
+                expect_true(strstr(buf, "\"rollback\"") != NULL, "json rollback key");
+                if (preview.rollback_available && !preview.blocked) {
+                    expect_true(strstr(buf, "\"action_id\"") != NULL,
+                                "json rollback action_id");
+                    expect_true(strstr(buf, "\"previous_value\"") != NULL,
+                                "json rollback previous_value");
+                    expect_true(strstr(buf, "\"rollback_command\": null") != NULL,
+                                "json rollback_command null until apply");
+                } else {
+                    expect_true(strstr(buf, "\"rollback\": null") != NULL,
+                                "json rollback null when unavailable");
+                }
+            } else {
+                expect_true(0, "open temp json");
+            }
+        }
+
+        req.rec_id = L"WT-MEMORY-001";
+        req.target_id = NULL;
+        expect_int(wt_apply_preview_from_request(&req, &preview),
+                   WT_ERR_NOT_SUPPORTED, "advisory for null rollback");
+        tmp_len = GetTempPathW(ARRAYSIZE(path), path);
+        if (tmp_len > 0 && tmp_len < ARRAYSIZE(path)) {
+            StringCchCatW(path, ARRAYSIZE(path), L"wintune-preview-93b.json");
+            if (_wfopen_s(&f, path, L"wb+") == 0 && f != NULL) {
+                wt_apply_preview_print_json(f, &preview);
+                rewind(f);
+                n = fread(buf, 1, sizeof(buf) - 1, f);
+                buf[n] = '\0';
+                fclose(f);
+                DeleteFileW(path);
+                expect_true(strstr(buf, "\"rollback\": null") != NULL,
+                            "advisory rollback null");
+            } else {
+                expect_true(0, "open temp json advisory");
+            }
+        }
+    }
 
     if (g_failed) {
         fputs("apply preview tests failed\n", stderr);

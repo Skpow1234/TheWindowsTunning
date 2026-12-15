@@ -121,7 +121,8 @@ The feature catalog is this roadmap plus [`milestones.md`](milestones.md).
 | 90 | `rollback last` (newest record) | Done |
 | 91 | Reversible Windows 11 power-mode change | Done |
 | 92 | Snooze a finding (local file) | Done |
-| 93–97 | Safe apply completion | Planned |
+| 93 | Dry-run JSON (nested rollback body) | Done |
+| 94–97 | Safe apply completion | Planned |
 | 98–105, 114 | Local history and baselines | Planned |
 | 106–113, 115 | TUI depth, still read-only | Planned |
 | 116–124 | CLI, help, and JSON automation | Planned |

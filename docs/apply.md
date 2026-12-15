@@ -78,6 +78,7 @@ Preview fields:
 | `previous_value` / `new_value` | Same encoding as a rollback record |
 | `requires_admin` | Whether elevation would be needed |
 | `blocked` | Action would be refused (protected/advisory) |
+| `rollback` | Nested body matching an on-disk rollback record (Phase 93); `null` when unavailable. `id` / `timestamp_utc` / `rollback_command` stay null until a real apply |
 
 Startup disable/delay confirms and dry-run summaries also include publisher,
 path, and measured login impact (Phase 88).

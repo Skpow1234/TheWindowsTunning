@@ -1,6 +1,6 @@
 # WinTune milestones 54–157
 
-Phases 0–92 are done. See [`roadmap.md`](roadmap.md). Phases 93–120 and
+Phases 0–93 are done. See [`roadmap.md`](roadmap.md). Phases 94–120 and
 123–157 are **Planned**. Phases 121–122 (hygiene) are **Done**.
 
 `scan` and unpaged `top` keep a top-K process cap of 32. `top --page` walks
@@ -433,9 +433,14 @@ manage the file only — no apply, no registry, no service change.
 
 ### Phase 93 — Dry-run JSON
 
-**Status:** Planned
+**Status:** Done
 
 **Deliver:** Emit the dry-run payload as JSON, including the rollback body.
+`apply` / `startup` / `power` / `doctor --plan --next` with `--dry-run --json`
+emit a nested `rollback` object matching the on-disk record fields
+(`action_id`, `action_type`, `description`, `previous_value`, `new_value`).
+`id`, `timestamp_utc`, and `rollback_command` stay `null` until a real apply.
+Blocked or non-rollbackable previews emit `"rollback": null`.
 
 ### Phase 94 — Advisory stay advisory
 

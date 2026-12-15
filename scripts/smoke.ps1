@@ -523,6 +523,10 @@ if ((Test-Path -LiteralPath $fleetOut) -and ((Get-Item $fleetOut).Length -gt 0))
     Write-CaseResult "fleet pack artifact" "FAIL" "missing or empty $fleetOut"
 }
 
+# --- Dry-run JSON includes nested rollback body (Phase 93) ---
+Test-JsonOk "apply --dry-run --json" @("apply", "WT-POWER-001", "--dry-run", "--json") `
+    -MustContain @("dry_run", "rollback", "action_type", "previous_value", "new_value")
+
 # --- Mutating: must NOT apply without confirmation ---
 Test-ExpectExit "apply without id" @("apply") -ExitCodes @(2) -StdoutOrErrRegex "requires a recommendation id"
 # Without --yes, apply should cancel or refuse (not silently change).
